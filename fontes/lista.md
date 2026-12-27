@@ -86,6 +86,18 @@ Todos em PDF, sem cadastro, na página de [bases de dados](https://www.ba.gov.br
 | [Arquivos dos Açores](https://arquivos.azores.gov.pt) | Igreja e passaportes | pesquisado em parte. Em 27/12/2026 o site barrou a nossa conexão, também no navegador comum |
 | [Cultura Açores, fontes](http://www.culturacores.azores.gov.pt/ig/Fontes.aspx) | Passaportes da Horta, 1836 a 1850, e livros de igreja | a abrir. Barrou a nossa conexão em 27/12/2026 |
 
+## Alemanha
+
+Na Renânia do Norte-Vestfália, confira **duas listas** do arquivo estadual antes de desistir de uma busca pelo nome.
+
+1. Abra [Familienforschung digital](https://www.archive.nrw.de/landesarchiv-nrw/geschichte-erfahren/familienforschung/familienforschung-digital). Procure o distrito com Ctrl+F. Na lista de Westfalen-Lippe, **H** indica casamentos e **S**, óbitos. O arquivo informa óbitos de 1874 a 1938 e casamentos até 1899 para essa digitalização.
+2. Procure o mesmo código na [lista de índices](https://www.archive.nrw.de/landesarchiv-nrw/geschichte-erfahren/familienforschung/familienforschung-digital/indexdaten-zu-den). Se a letra só aparece na primeira lista, abra o catálogo pelo código e procure o cartório (*Standesamt*), o tipo de livro e o ano.
+3. Para óbito indexado, veja o campo **Rolle**. *Verstorbene Person* é quem morreu. *Anzeigende Person* é quem declarou o óbito.
+
+Exemplo inventado. Rita Curió procura o casamento dos avós em 1890 no distrito de Lüdinghausen. Na série [P 9/9](https://www.archive.nrw.de/archivsuche?link=FINDBUCH-Fb_0D49B657-0EFA-4E78-974C-34661E8F6CD7), encontra H e S na lista de imagens e só S na de índices. Mesmo sem resultado pelo nome, vale folhear o livro de casamentos.
+
+Em 27/12/2026, conferimos essa diferença nas duas listas, grátis e sem cadastro. A série pode ter lacunas. Confira se o livro do seu cartório e ano está disponível.
+
 ## Livros
 
 | Livro | Para que serve | Situação |
