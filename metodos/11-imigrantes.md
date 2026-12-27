@@ -102,14 +102,14 @@ Dica de [gustafonciuu](https://github.com/gustafonciuu), na [issue 19](https://g
 
 Se a busca pelo nome não trouxer nada, procure a paróquia. O índice de nomes pode cobrir menos anos que as imagens. Para a mesma vila, confira a religião e a época antes de escolher o livro.
 
-1. Na [lista da Geneteka para a Mazóvia](https://geneteka.genealodzy.pl/plany.php?wo=MZ), use Ctrl+F e procure a parte mais característica do lugar. Para Nowy Secymin, digite só `Secymin`. Confira as entradas com e sem Nowy e a indicação `ewang.` (evangélica).
-2. Abra o [catálogo de Secymin na GenBaza](https://genbaza.pl/metryki/zecrak9w41/ap-grodzisk-mazowiecki-73/secymin-ew). Escolha o intervalo e depois o ano. Nesse acervo, U indica nascimentos, M casamentos e Z óbitos.
+1. Na [busca da Geneteka](https://geneteka.genealodzy.pl/index.php?rid=9680&w=07mz&op=gt), escolha a paróquia e a aba do ato: Urodzenia (nascimentos), Małżeństwa (casamentos) ou Zgony (óbitos). Confira o ano nos [registros indexados](https://geneteka.genealodzy.pl/rejestry.php?lang=pol&w=07mz). Nos [planos da Mazóvia](https://geneteka.genealodzy.pl/plany.php?wo=MZ), use Ctrl+F para localizar o arquivo pela paróquia. As datas dos planos podem estar desatualizadas.
+2. No [catálogo da GenBaza](https://genbaza.pl/metryki), escolha o arquivo, procure a paróquia e confira a religião. Para Nowy Secymin, abra **AP_Grodzisk Mazowiecki-73** e [Secymin ewangelickie](https://genbaza.pl/metryki/zecrak9w41/ap-grodzisk-mazowiecki-73/secymin-ew), a paróquia evangélica. Escolha o intervalo e o ano. U indica nascimentos, M casamentos e Z óbitos.
 3. Abra as últimas miniaturas marcadas com `SkU` ou `SkM`. São listas alfabéticas. Às vezes a lista começa na mesma imagem que o último registro. Anote o número do **ato**, que pode ser diferente da ordem na lista e do número da imagem.
 4. Volte à grade de miniaturas. Abra o intervalo que contém o ato e confira o número na margem, os pais e a aldeia. Se o nascimento foi em dezembro, veja também o livro do ano seguinte.
 
 Exemplo inventado. Rita Curió procura o casamento dos bisavós. A lista remete ao ato 5. Ela abre a miniatura `05-06` e confere os dois cônjuges antes de anotar os pais.
 
-**Controle em 27/12/2026.** A lista da Geneteka indicava nascimentos a partir de 1868 para Nowy Secymin. Na GenBaza, abrimos sem pagar e sem entrar na conta o índice de 1864 e os atos de 1874. O primeiro estava em polonês e o segundo em russo. A cobertura varia por livro. Respeite as [regras de consulta](https://genbaza.pl/en/regulamin) e não baixe em série.
+**Controle em 27/12/2026.** Para Nowy Secymin, os planos citavam nascimentos a partir de 1868, mas a relação de registros indexados indicava 1857 a 1920. Confira o ano desejado mesmo dentro do intervalo. Na GenBaza, abrimos grátis e sem login o índice de 1864 em polonês e atos de 1874 em russo. Se atingir o limite diário de imagens para visitantes, anote onde parou e volte outro dia. Isso não indica uma lacuna no livro. Respeite as [regras de consulta](https://genbaza.pl/en/regulamin).
 
 ## Antes de 1822
 Português no Brasil colonial: [Projeto Resgate](https://resgate.bn.gov.br), com papéis do Arquivo Histórico Ultramarino por capitania. A base "Movimentação de Portugueses no Brasil", do [Arquivo Nacional](https://www.gov.br/arquivonacional/pt-br/servicos/bases-de-dados/bases), tem 64 mil registros de 1808 a 1842, com idade, profissão e até descrição física.
