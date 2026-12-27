@@ -93,9 +93,9 @@ Serve quando você já sabe a **vila** de onde a pessoa saiu e procura os pais d
 
 **Na Galícia, só sabe a aldeia?** No [Nomenclátor da Xunta](https://www.xunta.gal/nomenclator), digite pelo menos três letras em **Lugar**. Confira a paróquia (*Parroquia*) e o município (*Concello*). Se o nome se repetir, use a província e outras pistas da família para separar os lugares.
 
-Exemplo inventado. O papel de Rita Curió diz só “Quenxe”. Na [planilha oficial](https://abertos.xunta.gal/catalogo/territorio-vivienda-transporte/-/dataset/0270/nomenclator-galicia), abra o CSV com ponto e vírgula como separador. Procure Quenxe na coluna **Nome Lugar NG2025**. A linha indica Redonda (San Pedro), município de Corcubión, província de A Coruña. Procure o batismo nos livros de San Pedro de Redonda.
+Exemplo inventado. O papel de Rita Curió diz só “Quenxe”. Na [planilha oficial](https://abertos.xunta.gal/catalogo/territorio-vivienda-transporte/-/dataset/0270/nomenclator-galicia), abra o CSV com ponto e vírgula como separador. Filtre **Nome Lugar NG2025** pelo valor exato Quenxe. Há duas linhas em A Coruña. Redonda (San Pedro) fica no município de Corcubión e Lemaio (Santa Mariña) em A Laracha. A província sozinha não resolve. Se o casamento de Rita indicar Corcubión, comece pelos batismos de San Pedro de Redonda. Se faltar essa pista, confira as duas paróquias.
 
-Testado em 27/12/2026 no CSV gratuito, sem cadastro. Compare as colunas de 2003 e 2025 para ver mudanças de grafia. Confira a divisão da época no próprio livro antes de concluir que a aldeia já pertencia àquela paróquia.
+O [CSV disponível em 27/12/2026](https://abertos.xunta.gal/catalogo/territorio-vivienda-transporte/-/dataset/0270/nomenclator-galicia/001/descarga-directa-ficheiro.csv) é gratuito, sem cadastro. A edição aprovada em 2026 conserva os cabeçalhos NG2003 e NG2025. Compare as grafias e confirme no livro a divisão paroquial da época.
 
 Exemplo inventado: o casamento de Simão Curió, no Brasil, diz que ele nasceu em 1880 na Vila do Cedro, na Espanha. O pedido vai para o registro civil da vila, e a certidão deve dar os pais e os avós.
 
