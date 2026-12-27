@@ -32,7 +32,8 @@ A [certidão de naturalização](https://www.gov.br/pt-br/servicos/obter-certida
 | Portugal | [Digitarq](https://digitarq.arquivos.pt), [tombo.pt](https://tombo.pt) (acha os livros de cada freguesia), [Nós, Portugueses](https://nosportugueses.pt/pt/paroquiais), [Repositório Genealógico Nacional](https://porgener.csarmento.uminho.pt/) (famílias já montadas, em poucas regiões). Passaportes nos arquivos distritais |
 | Itália | [Antenati](https://antenati.cultura.gov.it), registro civil por província |
 | Espanha | Registro civil da vila, de 1871 em diante, e o arquivo da diocese. [Passo a passo](#espanha-por-onde-começar) |
-| Alemanha, Japão, Líbano, Síria, Polônia, Ucrânia | falta escrever. Contribua |
+| Polônia | [Geneteka e GenBaza](#polônia-do-índice-ao-livro), índices e livros da Mazóvia |
+| Alemanha, Japão, Líbano, Síria, Ucrânia | falta escrever. Contribua |
 
 ### Portugal: chegar na foto do livro da igreja
 Serve quando você sabe a **freguesia**, que é a paróquia de lá, e o FamilySearch só mostra o índice.
@@ -96,6 +97,19 @@ Exemplo inventado: o casamento de Simão Curió, no Brasil, diz que ele nasceu e
 *Engana* o sobrenome. Lá a pessoa usa dois, o do pai e o da mãe, e no Brasil um deles costuma sumir. Procure pelos dois.
 
 Dica de [gustafonciuu](https://github.com/gustafonciuu), na [issue 19](https://github.com/jotage0410/genealogia-brasil/issues/19). Em 27/12/2026 ele achou, para uma vila de Cádiz, o arquivo da diocese, o contato do registro civil e a lista do arquivo municipal. Nós conferimos o preço da certidão e a coleção de Cádiz. Ainda não sabemos quanto demora a resposta.
+
+### Polônia: do índice ao livro
+
+Se a busca pelo nome não trouxer nada, procure a paróquia. O índice de nomes pode cobrir menos anos que as imagens. Para a mesma vila, confira a religião e a época antes de escolher o livro.
+
+1. Na [lista da Geneteka para a Mazóvia](https://geneteka.genealodzy.pl/plany.php?wo=MZ), use Ctrl+F e procure a parte mais característica do lugar. Para Nowy Secymin, digite só `Secymin`. Confira as entradas com e sem Nowy e a indicação `ewang.` (evangélica).
+2. Abra o [catálogo de Secymin na GenBaza](https://genbaza.pl/metryki/zecrak9w41/ap-grodzisk-mazowiecki-73/secymin-ew). Escolha o intervalo e depois o ano. Nesse acervo, U indica nascimentos, M casamentos e Z óbitos.
+3. Abra as últimas miniaturas marcadas com `SkU` ou `SkM`. São listas alfabéticas. Às vezes a lista começa na mesma imagem que o último registro. Anote o número do **ato**, que pode ser diferente da ordem na lista e do número da imagem.
+4. Volte à grade de miniaturas. Abra o intervalo que contém o ato e confira o número na margem, os pais e a aldeia. Se o nascimento foi em dezembro, veja também o livro do ano seguinte.
+
+Exemplo inventado. Rita Curió procura o casamento dos bisavós. A lista remete ao ato 5. Ela abre a miniatura `05-06` e confere os dois cônjuges antes de anotar os pais.
+
+**Controle em 27/12/2026.** A lista da Geneteka indicava nascimentos a partir de 1868 para Nowy Secymin. Na GenBaza, abrimos sem pagar e sem entrar na conta o índice de 1864 e os atos de 1874. O primeiro estava em polonês e o segundo em russo. A cobertura varia por livro. Respeite as [regras de consulta](https://genbaza.pl/en/regulamin) e não baixe em série.
 
 ## Antes de 1822
 Português no Brasil colonial: [Projeto Resgate](https://resgate.bn.gov.br), com papéis do Arquivo Histórico Ultramarino por capitania. A base "Movimentação de Portugueses no Brasil", do [Arquivo Nacional](https://www.gov.br/arquivonacional/pt-br/servicos/bases-de-dados/bases), tem 64 mil registros de 1808 a 1842, com idade, profissão e até descrição física.
