@@ -91,6 +91,12 @@ Serve quando você já sabe a **vila** de onde a pessoa saiu e procura os pais d
 4. **FamilySearch.** Tem coleções por província, muitas só com imagem. Veja quais cidades entram antes de acreditar no zero: a [de Cádiz](https://www.familysearch.org/pt/search/collection/2015325) cita 14 lugares, não a província toda.
 5. **[PARES](https://pares.cultura.gob.es)** reúne os arquivos do governo. No dia do teste ele não carregou para nós.
 
+**Na Galícia, só sabe a aldeia?** No [Nomenclátor da Xunta](https://www.xunta.gal/nomenclator), digite pelo menos três letras em **Lugar**. Confira a paróquia (*Parroquia*) e o município (*Concello*). Se o nome se repetir, use a província e outras pistas da família para separar os lugares.
+
+Exemplo inventado. O papel de Rita Curió diz só “Quenxe”. Na [planilha oficial](https://abertos.xunta.gal/catalogo/territorio-vivienda-transporte/-/dataset/0270/nomenclator-galicia), abra o CSV com ponto e vírgula como separador. Procure Quenxe na coluna **Nome Lugar NG2025**. A linha indica Redonda (San Pedro), município de Corcubión, província de A Coruña. Procure o batismo nos livros de San Pedro de Redonda.
+
+Testado em 27/12/2026 no CSV gratuito, sem cadastro. Compare as colunas de 2003 e 2025 para ver mudanças de grafia. Confira a divisão da época no próprio livro antes de concluir que a aldeia já pertencia àquela paróquia.
+
 Exemplo inventado: o casamento de Simão Curió, no Brasil, diz que ele nasceu em 1880 na Vila do Cedro, na Espanha. O pedido vai para o registro civil da vila, e a certidão deve dar os pais e os avós.
 
 *Engana* o sobrenome. Lá a pessoa usa dois, o do pai e o da mãe, e no Brasil um deles costuma sumir. Procure pelos dois.
