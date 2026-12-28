@@ -53,7 +53,7 @@ Endereços vistos em 26/12/2026. Alguns sites recusam programa e abrem normal pa
 
 Exemplo inventado. A busca por `"Rita Curió"` mostra três cópias de uma lista. Todas reproduzem a mesma notícia. Se o jornal anuncia o enterro para amanhã, anote a data prevista e procure o registro do cemitério para confirmar.
 
-Testado em 27/12/2026 pela [busca de texto do Arquivo.pt](https://arquivo.pt/). Uma página de jornal brasileiro de 2019 dava erro 404 no endereço original. A busca pelo nome de uma pessoa falecida recuperou a lista em uma cópia de 2020, sem login. Em outra consulta, a mesma frase com acento deu zero e sem acento trouxe o aviso de 2018 em que a pessoa aparecia como cônjuge. Nem toda página foi preservada. Um resultado vazio não exclui a publicação.
+Testado em 27/12/2026 pela [busca de texto do Arquivo.pt](https://arquivo.pt/). Uma página de jornal brasileiro de 2019 dava erro 404 no endereço original. A busca pelo nome de uma pessoa falecida recuperou a lista em uma cópia de 2020, sem login. Em outra consulta, a mesma frase com acento deu zero e sem acento trouxe o aviso de 2018 em que a pessoa aparecia como cônjuge. Nem toda página foi preservada. Um resultado vazio não exclui a publicação. Dica de [carloshbcabral](https://github.com/carloshbcabral), no [PR 59](https://github.com/jotage0410/genealogia-brasil/pull/59).
 
 ## Índices do Arquivo Público da Bahia
 
