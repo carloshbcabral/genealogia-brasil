@@ -87,6 +87,14 @@ Exemplo inventado: Bento Jatobá e Rita Curió casaram por volta de 1760. Procur
 
 Dica de [gabriel-arnon](https://github.com/gabriel-arnon), na [issue 22](https://github.com/jotage0410/genealogia-brasil/issues/22). Testado em 27/12/2026: ele abriu um livro de 1760, e nós, um de 1905.
 
+**Para conferir os casais de um ano inteiro**, abra a ficha do livro no Arquivo e Biblioteca da Madeira. Na árvore à esquerda, abaixo do ano, procure as linhas numeradas com os nomes dos noivos. Toque em `+` seguido de dois números para ver mais. Confira se a sequência vai do primeiro ao último assento. Conte só as linhas daquele livro, pois os anos vizinhos podem ficar abertos.
+
+Em [Nós, Portugueses](https://nosportugueses.pt/pt/paroquiais/20/madeira), siga ilha, concelho, freguesia e **Casamentos**. A coluna **Assent.** ajuda a conferir a contagem. Se o número do livro levar a um índice exclusivo para sócios, procure o ícone na coluna **Digitarq**. Ele pode levar à imagem pública no arquivo regional.
+
+Exemplo inventado. Há duas noivas chamadas Rita Curió. Abra a imagem de cada casamento e anote os pais. Se o nascimento de um filho trouxer os quatro avós e a data do casamento, confira qual casal reúne esses dados.
+
+Testado em 27/12/2026 no Monte, Funchal. Os 12 livros de 1885 a 1896 somaram 253 títulos de casamentos. A contagem bateu com a coluna **Assent.** em cada ano. Conferimos duas imagens de casamento e uma de nascimento. O título pode abreviar um nome e omitir testemunhas. Conferir títulos não equivale a ler os manuscritos.
+
 ### Espanha: por onde começar
 Serve quando você já sabe a **vila** de onde a pessoa saiu e procura os pais dela. Não sabe a vila? Volte aos papéis do Brasil.
 
