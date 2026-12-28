@@ -47,13 +47,13 @@ Endereços vistos em 26/12/2026. Alguns sites recusam programa e abrem normal pa
 
 ### Quando o jornal tirou a página do ar
 
-1. No [Arquivo.pt](https://arquivo.pt/), procure entre aspas o nome de quem faleceu. Se souber o endereço antigo da notícia, pesquise também pelo endereço.
+1. No [Arquivo.pt](https://arquivo.pt/), procure entre aspas o nome de quem faleceu. Repita a busca sem acentos e tente o nome do cônjuge já falecido. Se souber o endereço antigo da notícia, pesquise também pelo endereço.
 2. Abra a cópia guardada e confira o título e a data no próprio jornal. A data da cópia pode ser bem posterior. Guarde o endereço da cópia e o da página original.
 3. Em listas de falecimentos, leia do começo do aviso até o próximo nome. O trecho da busca pode misturar duas famílias. Confira idade, parentes e local.
 
 Exemplo inventado. A busca por `"Rita Curió"` mostra três cópias de uma lista. Todas reproduzem a mesma notícia. Se o jornal anuncia o enterro para amanhã, anote a data prevista e procure o registro do cemitério para confirmar.
 
-Testado em 27/12/2026 pela [busca de texto do Arquivo.pt](https://arquivo.pt/textsearch?q=falecimentos). Uma página de jornal brasileiro de 2019 dava erro 404 no endereço original. A busca pelo nome de uma pessoa falecida recuperou a lista em uma cópia de 2020, sem login. Nem toda página foi preservada. Um resultado vazio não exclui a publicação.
+Testado em 27/12/2026 pela [busca de texto do Arquivo.pt](https://arquivo.pt/textsearch?q=falecimentos). Uma página de jornal brasileiro de 2019 dava erro 404 no endereço original. A busca pelo nome de uma pessoa falecida recuperou a lista em uma cópia de 2020, sem login. Em outra consulta, a mesma frase com acento deu zero e sem acento trouxe o aviso de 2018 em que a pessoa aparecia como cônjuge. Nem toda página foi preservada. Um resultado vazio não exclui a publicação.
 
 ## Índices do Arquivo Público da Bahia
 
