@@ -45,6 +45,13 @@ FICHAS = """# Para dividir
 
 
 class Novidades(unittest.TestCase):
+    def test_repeticoes_preservam_linha_e_prioridade_do_par_exato(self):
+        pares = {("bento", "silva"): "A", ("bento", "sylva"): "B"}
+        texto = "Bento Sylva\nBento Souza\nBento Silva\nBento Sylva"
+        self.assertEqual(novidades.ocorrencias_da_familia(texto, pares), [(1, "B"), (3, "A"), (4, "B")])
+        self.assertTrue(novidades._casa_palavra("sylva", "silva"))
+
+
     def setUp(self):
         pasta = tempfile.TemporaryDirectory()
         self.addCleanup(pasta.cleanup)

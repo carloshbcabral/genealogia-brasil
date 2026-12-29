@@ -22,6 +22,7 @@ Uso:
 Não manda nada para lugar nenhum. Quem manda é o Claude, com o seu sim (roteiro contribuir).
 """
 import argparse
+import functools
 import io
 import os
 import re
@@ -31,9 +32,9 @@ import tarfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import grafias  # noqa: E402
-import nomes  # noqa: E402
-from confere import dados_pessoais  # noqa: E402
+import grafias
+import nomes
+from confere import dados_pessoais
 
 RAIZ = Path(__file__).resolve().parent.parent
 FICHAS = RAIZ / "minha-familia" / "PARA-O-REPOSITORIO.md"
@@ -87,7 +88,7 @@ def ja_existe(titulo, bloco, repositorio):
     for arquivo, texto in repositorio.items():
         iguais = meus & enderecos(texto)
         if iguais:
-            yield f"{arquivo} (endereço {sorted(iguais)[0]})"
+            yield f"{arquivo} (endereço {min(iguais)})"
         elif len(nome.split()) >= 2 and f" {nome} " in f" {chave(texto)} ":
             yield f"{arquivo} (mesmo título)"
 
@@ -152,6 +153,8 @@ def _casa_palavra(palavra_texto, palavra_lista, prenome=False, rx_cache=None):
         if palavra_texto in nomes.GRUPO and nomes.GRUPO[palavra_texto] != nomes.GRUPO[palavra_lista]:
             return False
     if len(palavra_lista) > 3 and palavra_lista.isalpha() and palavra_texto.isalpha():
+        if rx_cache is None:
+            rx_cache = {}
         rx = rx_cache.get(palavra_lista)
         if rx is None:
             rx = re.compile(grafias.expressao(palavra_lista))
@@ -168,16 +171,35 @@ def ocorrencias_da_familia(texto, pares):
     tokens = _tokens_com_linha(texto)
     rx_cache = {}
     achados = []
-    # Índice rápido por pares exatos + checagem com grafias e abreviações
+    # Vários pares podem começar pelo mesmo nome. Compare cada forma uma vez.
+    # A ordem dos pares continua decidindo o desempate entre grafias.
+    primeiros = tuple(dict.fromkeys(a for a, _ in pares))
+
+    repetidos = len(primeiros) < len(pares) or len({w for w, _ in tokens}) < len(tokens)
+
+    @functools.lru_cache(maxsize=2048)
+    def candidatos(palavra: str) -> frozenset[str]:
+        return frozenset(
+            a for a in primeiros if _casa_palavra(palavra, a, prenome=True, rx_cache=rx_cache)
+        )
+
     for idx in range(len(tokens) - 1):
-        w1, ln1 = tokens[idx]
+        w1, linha = tokens[idx]
         w2, _ = tokens[idx + 1]
         if (w1, w2) in pares:
-            achados.append((ln1, pares[(w1, w2)]))
+            achados.append((linha, pares[(w1, w2)]))
+            continue
+        aceitos = candidatos(w1) if repetidos else None
+        if aceitos is not None and not aceitos:
             continue
         for (a, b), pessoa in pares.items():
-            if _casa_palavra(w1, a, prenome=True, rx_cache=rx_cache) and _casa_palavra(w2, b, prenome=False, rx_cache=rx_cache):
-                achados.append((ln1, pessoa))
+            if aceitos is None:
+                if not _casa_palavra(w1, a, prenome=True, rx_cache=rx_cache):
+                    continue
+            elif a not in aceitos:
+                continue
+            if _casa_palavra(w2, b, rx_cache=rx_cache):
+                achados.append((linha, pessoa))
                 break
     return achados
 
@@ -203,7 +225,7 @@ def projeto_de_hoje(raiz=RAIZ, projeto=PROJETO):
         return {}, "Esta cópia não tem git, então não sei se está em dia. Antes de mandar, baixe o projeto de novo e compare."
 
     def git(*args):
-        r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, timeout=40, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, check=False, timeout=40, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
         if r.returncode:
             raise OSError(r.stderr.decode("utf-8", "replace"))
         return r.stdout
@@ -212,7 +234,16 @@ def projeto_de_hoje(raiz=RAIZ, projeto=PROJETO):
         git("fetch", "--quiet", "--no-tags", projeto, "main")
         atras = int(git("rev-list", "--count", "HEAD..FETCH_HEAD"))
         with tarfile.open(fileobj=io.BytesIO(git("archive", "--format=tar", "FETCH_HEAD"))) as t:
-            hoje = {m.name: t.extractfile(m).read().decode("utf-8") for m in t if m.isfile() and m.name.endswith(".md") and m.name.startswith(tuple(f"{d}/" for d in ONDE))}
+            hoje = {}
+            pastas = tuple(f"{d}/" for d in ONDE)
+            for m in t:
+                if not (m.isfile() and m.name.endswith(".md") and m.name.startswith(pastas)):
+                    continue
+                arquivo = t.extractfile(m)
+                if arquivo is None:
+                    raise OSError(f"Não consegui ler {m.name}")
+                with arquivo:
+                    hoje[m.name] = arquivo.read().decode("utf-8")
     except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError):
         return {}, "Não consegui ver o projeto de hoje. Comparei só com esta cópia, que pode estar velha."
     if not atras:
@@ -280,7 +311,7 @@ def cmd_mandada(args):
         if p.startswith("## ") and p[3:].partition("\n")[0].strip() == alvo[0]:
             linha = f"- Situação: mandada, {args.link}"
             if re.search(r"(?m)^- Situação:.*$", p):
-                p = re.sub(r"(?m)^- Situação:.*$", lambda _: linha, p, count=1)
+                p = re.sub(r"(?m)^- Situação:.*$", lambda _, linha=linha: linha, p, count=1)
             else:
                 p = p.rstrip("\n") + f"\n{linha}\n\n"
             partes[i] = p
