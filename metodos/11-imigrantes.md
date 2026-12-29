@@ -739,6 +739,18 @@ Até o fim da Primeira Guerra Mundial (1918), o território da Síria e do Líba
 
 Escrito por [brunomartinsmv](https://github.com/brunomartinsmv), no [PR 27](https://github.com/jotage0410/genealogia-brasil/pull/27). Em 27/12/2026 ele viu quais endereços abrem. **Ninguém fez ainda uma busca com nome aqui.** Se você fizer, conte o que deu.
 
+### Escalas: o navio passou, mas quem desceu?
+
+**Nova Zelândia e Rio de Janeiro.** No [Papers Past](https://paperspast.natlib.govt.nz/newspapers), procure o navio e o período. Tente *Shipping* (movimento do porto). Na [notícia de 15 de junho de 1909](https://paperspast.natlib.govt.nz/newspapers/EP19090615.2.56), a leitura automática do itinerário do *Arawa* traz “Eio de Janeiro”.
+
+O [jornal de 22 de abril](https://paperspast.natlib.govt.nz/newspapers/NZTIM19090422.2.78) previa a saída de Wellington em 20 de maio. A notícia de 15 de junho confirma a partida naquela data. A [de 16 de junho](https://paperspast.natlib.govt.nz/newspapers/LT19090616.2.20) já relata a passagem pelo Rio a caminho de Londres. Volte aos jornais cariocas dos dias anteriores e procure a lista de passageiros.
+
+**Canadá.** No [catálogo de chegadas do Pier 21](https://pier21.ca/immigration-records/ship-arrival-database), confira a estação do ano. A linha do *Adriatic* de 25 de agosto de 1928 indica 517 passageiros, mas diferencia Quebec e Montreal no verão de Halifax no inverno. A data prevista pode variar um ou dois dias. Na [lista nominal](https://pier21.ca/immigration-records/passenger-list-database), compare sobrenome, iniciais e navio. *Departure Date* é a partida. A lista é parcial.
+
+**Estados Unidos.** Escolha o porto no [guia dos arquivos nacionais](https://www.archives.gov/research/immigration/passenger-arrival.html). Se o nome estiver riscado, leia a margem esquerda. *N.O.B.* (*Not on Board*) indica que a pessoa não embarcou naquela viagem. *Tsfd* (*Transferred*) pode remeter a outra folha.
+
+No [exemplo do Antigone](https://www.archives.gov/research/immigration/passenger-manifest-annotations), em Nova York, em 1º de janeiro de 1920, siga a linha 14 da folha 3 da lista de cidadãos até a linha 8 da folha 1 da lista de estrangeiros. A anotação de volta liga as duas entradas. Cite as duas folhas e conte uma viagem.
+
 ## Antes de 1822
 Português no Brasil colonial: [Projeto Resgate](https://resgate.bn.gov.br), com papéis do Arquivo Histórico Ultramarino por capitania. A base "Movimentação de Portugueses no Brasil", do [Arquivo Nacional](https://www.gov.br/arquivonacional/pt-br/servicos/bases-de-dados/bases), tem 64 mil registros de 1808 a 1842, com idade, profissão e até descrição física.
 
