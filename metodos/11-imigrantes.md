@@ -657,7 +657,7 @@ O [Poznan Project](https://poznan-project.psnc.pl/) reúne casamentos da Grande 
 
 **Exemplo inventado.** Bento Jatobá e Rita Curió teriam casado em 1834 na região de Gniezno. A lista de São Pedro termina em 1833. A observação remete à Santíssima Trindade. Se moravam numa aldeia, confira também a lista marcada com V.
 
-**Controle em 29/12/2026.** Na [tabela de Gniezno](https://poznan-project.psnc.pl/page.php?page=content_gniezno), *św. Piotra* tem 379 entradas de 1808 a 1833. A indicação *Komplet* vale para esse intervalo. Veja *św. Trójcy* depois da incorporação. Tabela e formulário consultados gratuitamente, sem login nem código. Não foi feita busca nominal.
+**Controle em 29/12/2026.** Na [tabela de Gniezno](https://poznan-project.psnc.pl/page.php?page=content_gniezno), *św. Piotra* tem 379 entradas de 1808 a 1833. A indicação *Komplet* vale para esse intervalo. Veja *św. Trójcy* depois da incorporação. Tabela e formulário consultados gratuitamente, sem login nem código. Não foi feita busca nominal. Dica de [carloshbcabral](https://github.com/carloshbcabral), no [PR 350](https://github.com/jotage0410/genealogia-brasil/pull/350).
 
 ### Polônia e Ucrânia: que império era
 Entre 1795 e 1918 a Polônia não existia como país independente: seu território estava dividido entre os impérios **Austro-Húngaro (Galícia)**, **Russo** e **Prussiano**. Por isso, imigrantes poloneses e ucranianos que entraram no Paraná, em Santa Catarina e no Rio Grande do Sul frequentemente aparecem nas listas de navio e certidões como **"austríacos"**, **"russos"** ou **"alemães"**.
