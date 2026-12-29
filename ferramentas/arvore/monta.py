@@ -14,6 +14,8 @@ De pessoas vivas, a página mostra apenas nome e sexo. A opção --sem-vivos
 oculta também os nomes e muda a saída padrão para arvore-sem-vivos.html.
 """
 
+from __future__ import annotations
+
 import argparse
 import base64
 import datetime as dt
@@ -26,7 +28,8 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
-from typing import ClassVar
+from collections.abc import Collection, Iterable, Mapping
+from typing import Any, ClassVar, overload
 
 AQUI = pathlib.Path(__file__).resolve().parent
 TETO = (
@@ -93,11 +96,16 @@ LIGACAO = {
 # ---------- pequenas ajudas ----------
 
 
-def lista(v):
+# As fichas JSON aceitam campos livres e estruturas distintas por arquivo.
+Ficha = dict[str, Any]
+Fotos = dict[str, pathlib.Path]
+
+
+def lista(v: object) -> list[Any]:
     return v if isinstance(v, list) else [v] if v else []
 
 
-def ano_de(v):
+def ano_de(v: object) -> int | None:
     """1901, "1901" ou "cerca de 1901" viram 1901. Sem ano, None."""
     if isinstance(v, bool):
         return None
@@ -107,20 +115,23 @@ def ano_de(v):
     return int(m[0]) if m else None
 
 
-def nasceu_ate(hoje, ano, *textos):
+def nasceu_ate(hoje: int, ano: object, *textos: object) -> int | None:
     """Estima o último ano de nascimento possível para proteger pessoas vivas.
 
     Para "entre 1900 e 1950", usa 1950. Uma data como "depois de 1900" não
     define limite superior, mas um ano recente já basta para proteger o nome.
     """
-    t = next((str(t) for t in textos if ano_de(t)), "")
+    t = next((str(t) for t in textos if ano_de(t) not in (None, 0)), "")
     if SEM_LIMITE.match(t):
-        return ano_de(t) if ano_de(t) > hoje - IDADE else None
+        limite = ano_de(t)
+        return limite if limite is not None and limite > hoje - IDADE else None
     m = ENTRE.match(t)
     return max(int(m[1]), int(m[2])) if m else ano_de(ano) or ano_de(t)
 
 
-def outra_arvore(v, sem_vivos, avisos):
+def outra_arvore(
+    v: object, sem_vivos: bool, avisos: list[str]
+) -> dict[str, str] | None:
     """Valida o link para outra árvore da família na mesma pasta."""
     if not v:
         return None
@@ -143,7 +154,7 @@ def outra_arvore(v, sem_vivos, avisos):
     return {"arquivo": arq, "nome": nome}
 
 
-def ger(pos):
+def ger(pos: int) -> int:
     return pos.bit_length()
 
 
@@ -154,7 +165,7 @@ def dobra(s: str) -> str:
     return "".join(unicodedata.normalize("NFD", c)[0] for c in s)
 
 
-def sobrenome(nome):
+def sobrenome(nome: str | None) -> str:
     p = [w for w in str(nome or "").split()[1:] if w.lower() not in LIGACAO]
     while len(p) > 1 and re.fullmatch(
         r"filho|neto|j[úu]nior|sobrinho|segundo", p[-1], re.IGNORECASE
@@ -166,7 +177,13 @@ def sobrenome(nome):
 # ---------- ler os arquivos ----------
 
 
-def le(pasta, nome, chave, avisos, obrigatorio=False):
+def le(
+    pasta: pathlib.Path,
+    nome: str,
+    chave: str | None,
+    avisos: list[str],
+    obrigatorio: bool = False,
+) -> Ficha:
     f = pasta / nome
     if not f.is_file():
         if obrigatorio:
@@ -183,13 +200,13 @@ def le(pasta, nome, chave, avisos, obrigatorio=False):
         return {}
     if isinstance(d, dict):
         return d
-    if isinstance(d, list) and chave:
+    if isinstance(d, list) and chave is not None and chave != "":
         return {chave: d}
     avisos.append(f"{nome}: formato desconhecido, ficou de fora")
     return {}
 
 
-def fichas(d, chave, nome, avisos):
+def fichas(d: Ficha, chave: str, nome: str, avisos: list[str]) -> list[Ficha]:
     """A lista de fichas, sem o que não for ficha."""
     r = []
     for x in lista(d.get(chave)):
@@ -205,7 +222,7 @@ def fichas(d, chave, nome, avisos):
 # ---------- quem está vivo ----------
 
 
-def tem_morte(texto):
+def tem_morte(texto: object) -> bool:
     """Verifica se o texto traz indícios de óbito."""
     t = str(texto or "")
     faixas = re.sub(
@@ -217,12 +234,14 @@ def tem_morte(texto):
     )
 
 
-def parece_viva(p, docs, hoje):
+def parece_viva(p: Ficha, docs: list[Ficha], hoje: int) -> str | None:
     """Retorna o motivo para tratar a pessoa como viva ou None."""
     return parece_viva_grupo([p], docs, hoje)
 
 
-def parece_viva_grupo(membros, docs, hoje):
+def parece_viva_grupo(
+    membros: list[Ficha], docs: list[Ficha], hoje: int
+) -> str | None:
     """Avalia juntas as fichas da mesma pessoa ligadas por mesmo_que."""
     posicoes = {m["pos"] for m in membros}
     anos, nascs = [], []
@@ -231,10 +250,10 @@ def parece_viva_grupo(membros, docs, hoje):
         if isinstance(m, (str, int)) and not isinstance(m, bool):
             m = {"texto": str(m)}
         if isinstance(m, dict) and (
-            ano_de(m.get("ano"))
+            ano_de(m.get("ano")) not in (None, 0)
             or tem_morte(m.get("texto"))
             or (
-                ano_de(m.get("texto"))
+                ano_de(m.get("texto")) not in (None, 0)
                 and not SEM_NOTICIA.search(str(m["texto"]))
             )
         ):
@@ -250,12 +269,12 @@ def parece_viva_grupo(membros, docs, hoje):
                     return None
                 anos.append(ano_de(f.get("ano")))
         n = (
-            p.get("nasc")
+            p["nasc"]
             if isinstance(p.get("nasc"), dict)
             else {"texto": p.get("nasc")}
         )
         nasc = nasceu_ate(hoje, n.get("ano"), n.get("texto"), p.get("anos"))
-        if nasc:
+        if nasc is not None and nasc != 0:
             nascs.append(nasc)
     for d in docs:
         for x in lista(d.get("papeis")):
@@ -293,7 +312,7 @@ def parece_viva_grupo(membros, docs, hoje):
     )
 
 
-def parente(x, geracao, hoje, tratados):
+def parente(x: Ficha, geracao: int, hoje: int, tratados: list[str]) -> Ficha:
     """Filtra a ficha de um parente para exibição na árvore.
 
     De quem pode estar vivo, conserva apenas nome, sexo e lugar na família.
@@ -303,7 +322,7 @@ def parente(x, geracao, hoje, tratados):
     vivo = x.get("vivo") is True
     if not vivo and not tem_morte(t):
         a = nasceu_ate(hoje, None, x.get("anos"), t)
-        vivo = a > hoje - IDADE if a else geracao <= 3
+        vivo = a > hoje - IDADE if a is not None and a != 0 else geracao <= 3
         if vivo:
             tratados.append(str(x["nome"]))
     for k, g in (("filhos", geracao - 1), ("irmaos", geracao)):
@@ -374,7 +393,12 @@ class Esconde:
         "à": "a ",
     }
 
-    def __init__(self, vivos, mortos, lugares=()):
+    def __init__(
+        self,
+        vivos: Mapping[str, str | None],
+        mortos: Iterable[str],
+        lugares: Iterable[str] = (),
+    ) -> None:
         self.vivos = {
             v: s for v, s in vivos.items() if v and v != ESCONDIDO
         }  # nome: sexo
@@ -498,7 +522,18 @@ class Esconde:
                 fixos = None
         return s
 
-    def tudo(self, v, menos=()):
+    @overload
+    def tudo(self, v: Ficha, menos: Collection[str] = ()) -> Ficha: ...
+
+    @overload
+    def tudo(
+        self, v: list[Ficha], menos: Collection[str] = ()
+    ) -> list[Ficha]: ...
+
+    @overload
+    def tudo(self, v: object, menos: Collection[str] = ()) -> object: ...
+
+    def tudo(self, v: object, menos: Collection[str] = ()) -> object:
         if isinstance(v, str):
             return self.texto(v)
         if isinstance(v, list):
@@ -510,10 +545,10 @@ class Esconde:
             }
         return v
 
-    def restos(self, texto, tambem_primeiro):
+    def restos(self, texto: str, tambem_primeiro: bool) -> list[str]:
         """Nomes de vivos que ainda aparecem no texto."""
         d, iguais = dobra(texto), {dobra(m).lower() for m in self.mortos}
-        r = []
+        r: list[str] = []
         for v in self.vivos:
             if " " not in v or dobra(v).lower() in iguais:
                 continue
@@ -549,7 +584,9 @@ class Esconde:
                     r.append(n)
         return r
 
-    def dentro(self, d, span):  # faz parte do nome de um falecido?
+    def dentro(
+        self, d: str, span: tuple[int, int]
+    ) -> bool:  # faz parte do nome de um falecido?
         a, b = span
         return bool(self.fixos) and any(
             m.start() <= a - max(0, a - 80)
@@ -562,7 +599,12 @@ class Esconde:
 # ---------- a montagem ----------
 
 
-def monta(dados, fotos, sem_vivos=False, hoje=None):
+def monta(
+    dados: pathlib.Path,
+    fotos: pathlib.Path,
+    sem_vivos: bool = False,
+    hoje: int | None = None,
+) -> tuple[str, list[str], dict[str, int]]:
     """Monta uma página independente com os dados e as fotos da família.
 
     Args:
@@ -579,8 +621,8 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             nomes de pessoas vivas na versão que deveria ocultá-los.
     """
     dados, fotos = pathlib.Path(dados), pathlib.Path(fotos)
-    hoje = hoje or dt.date.today().year
-    avisos = []
+    ano_atual = hoje or dt.date.today().year
+    avisos: list[str] = []
     bp = le(dados, "pessoas.json", "pessoas", avisos, obrigatorio=True)
     bd, bl = (
         le(dados, "documentos.json", "documentos", avisos),
@@ -599,7 +641,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         else:
             avisos.append(f'familia.json: posição de "fora" não vale: {q}')
 
-    def e_fora(pos):  # a posição fora e quem viria acima dela
+    def e_fora(pos: int) -> bool:  # a posição fora e quem viria acima dela
         while pos > 1:
             if pos in fora:
                 return True
@@ -705,8 +747,8 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         if any(m.get("vivo") is True for m in membros):
             grupo_vivo[raiz_g] = True
             continue
-        m_grupo = parece_viva_grupo(membros, brutos, hoje)
-        if m_grupo:
+        m_grupo = parece_viva_grupo(membros, brutos, ano_atual)
+        if m_grupo is not None:
             grupo_vivo[raiz_g] = True
             motivo_por_grupo[raiz_g] = m_grupo
         else:
@@ -746,7 +788,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         set(),
     )
 
-    def anota(x):
+    def anota(x: Ficha) -> None:
         if x.get("vivo"):
             nomes_vivos[str(x["nome"])] = x.get("sexo")
         else:
@@ -757,7 +799,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         for y in x.get("irmaos") or []:
             anota(y)
 
-    def dos_lados(p, campos):
+    def dos_lados(p: Ficha, campos: Iterable[str]) -> None:
         """Filtra os parentes da ficha conforme as regras de privacidade."""
         pos, tratados = p["pos"], []
         for k in campos:
@@ -772,7 +814,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
                     f"{len(lista(p.get(k))) - len(ok)} sem "
                     "nome, pulado"
                 )
-            p[k] = [parente(x, ger(pos), hoje, tratados) for x in ok]
+            p[k] = [parente(x, ger(pos), ano_atual, tratados) for x in ok]
             for x in p[k]:
                 if k != "irmaos_e_filhos" and x.get("nivel") not in NIVEIS:
                     if x.get("nivel"):
@@ -805,7 +847,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             if not p.get("outros_nomes") and canon.get("outros_nomes"):
                 p["outros_nomes"] = list(canon["outros_nomes"])
         motivo = motivo_por_grupo.get(raiz_g)
-        if motivo and raiz_g not in motivo_avisado:
+        if motivo is not None and raiz_g not in motivo_avisado:
             motivo_avisado.add(raiz_g)
             avisos.append(
                 f"{pos} {p['nome']}: {motivo}. Foi tratada "
@@ -978,7 +1020,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
     # lugares
     lugares, ls = [], set()
 
-    def coordenada(v):
+    def coordenada(v: object) -> bool:
         return isinstance(v, (int, float)) and not isinstance(v, bool)
 
     for lugar in fichas(bl, "lugares", "lugares.json", avisos):
@@ -1108,7 +1150,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
 
     # nomes dos ramos: os que a família escolheu, ou os sobrenomes
     nome_de = {p["pos"]: p["nome"] for p in pessoas}
-    escolhidos = bf.get("ramos") if isinstance(bf.get("ramos"), dict) else {}
+    escolhidos = bf["ramos"] if isinstance(bf.get("ramos"), dict) else {}
     ramos = {}
     for r, de in DE.items():
         e = escolhidos.get(str(r))
@@ -1127,9 +1169,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         ):
             ramos[r] = f"{nome_ramo} ({DE[r]})"
     curtos = (
-        bf.get("nomes_curtos")
-        if isinstance(bf.get("nomes_curtos"), dict)
-        else {}
+        bf["nomes_curtos"] if isinstance(bf.get("nomes_curtos"), dict) else {}
     )
     familia = {
         "titulo": str(bf.get("titulo") or "Nossa família"),
@@ -1158,7 +1198,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         if not f.is_file():
             avisos.append(f"{d['slug']}: foto não encontrada: {d['foto']}")
             d["foto"] = None
-        elif not mime(f.read_bytes()[:16]):
+        elif mime(f.read_bytes()[:16]) is None:
             avisos.append(
                 f"{d['slug']}: a foto não é JPG, PNG nem WebP: {d['foto']}"
             )
@@ -1247,7 +1287,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         "descartados": descartados,
     }
 
-    def junta(imagens):
+    def junta(imagens: dict[str, str]) -> str:
         t = json.dumps(
             {**pacote, "fotos": imagens},
             ensure_ascii=False,
@@ -1268,7 +1308,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
     tamanho_antes = len(pagina.encode()) if arqs else 0
     if arqs and tamanho_antes > TETO * 0.97:
         prog = redimensionador()
-        if not prog:
+        if prog is None:
             avisos.append(
                 "o arquivo ficou grande. Nenhum programa "
                 "para encolher fotos foi encontrado (sips "
@@ -1322,10 +1362,17 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
     return pagina, avisos, conta
 
 
-def tira_vivos(esc, pessoas, docs, historias, arqs, avisos):
+def tira_vivos(
+    esc: Esconde,
+    pessoas: list[Ficha],
+    docs: list[Ficha],
+    historias: list[Ficha],
+    arqs: Fotos,
+    avisos: list[str],
+) -> tuple[list[Ficha], list[Ficha], list[Ficha], Fotos]:
     """Oculta nomes de vivos e fotos de documentos que os mencionam."""
 
-    def parentes(lista_parentes):
+    def parentes(lista_parentes: list[Ficha]) -> list[Ficha]:
         r = []
         for x in lista_parentes:
             y = {
@@ -1402,7 +1449,7 @@ def tira_vivos(esc, pessoas, docs, historias, arqs, avisos):
         troca[d["slug"]] = n["slug"]
         ficam.append(n)
 
-    def segue(chaves):
+    def segue(chaves: Iterable[str]) -> list[str]:
         return [troca[k] for k in chaves if k in troca]
 
     for p in novas:
@@ -1414,7 +1461,7 @@ def tira_vivos(esc, pessoas, docs, historias, arqs, avisos):
             if x.get("docs"):
                 x["docs"] = segue(lista(x["docs"]))
 
-    def liga(s):
+    def liga(s: str) -> str:
         return re.sub(
             r"\[\[([\w-]+)\|([^\]]+)\]\]",
             lambda m: f"[[{troca[m[1]]}|{m[2]}]]" if m[1] in troca else m[2],
@@ -1449,7 +1496,7 @@ def tira_vivos(esc, pessoas, docs, historias, arqs, avisos):
     return novas, ficam, [h for h, _ in contos], imagens
 
 
-def mime(b):
+def mime(b: bytes) -> str | None:
     return (
         "image/png"
         if b[:4] == b"\x89PNG"
@@ -1461,7 +1508,7 @@ def mime(b):
     )
 
 
-def redimensionador():
+def redimensionador() -> str | None:
     """Localiza o primeiro redimensionador disponível.
 
     A ordem de preferência é sips, magick, convert e ffmpeg.
@@ -1479,14 +1526,24 @@ def redimensionador():
     return None
 
 
-def embute(arqs, lado=None, q=None, programa=None):
+def embute(
+    arqs: Fotos,
+    lado: int | None = None,
+    q: int | None = None,
+    programa: str | None = None,
+) -> dict[str, str]:
     """As fotos viram texto dentro da página. Com lado e q, encolhe antes."""
     out = {}
-    prog = programa or (redimensionador() if lado else None)
+    prog = programa or (redimensionador() if lado not in (None, 0) else None)
     with tempfile.TemporaryDirectory() as t:
         for i, (nome, f) in enumerate(sorted(arqs.items())):
             b = f.read_bytes()
-            if lado and prog and q is not None:
+            if (
+                lado is not None
+                and lado != 0
+                and prog is not None
+                and q is not None
+            ):
                 s = pathlib.Path(t) / f"{i}.jpg"
                 if prog == "sips":
                     cmd = [
@@ -1545,7 +1602,7 @@ def embute(arqs, lado=None, q=None, programa=None):
     return out
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> None:
     a = argparse.ArgumentParser(
         description=(
             "Junta os dados e as fotos da família em uma página "
