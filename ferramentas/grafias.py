@@ -10,6 +10,8 @@ Uso:
     python3 grafias.py Moraes --duas
 """
 
+from __future__ import annotations
+
 import argparse
 import itertools
 import re
@@ -60,7 +62,7 @@ VOGAIS = tuple(
 )  # antes delas o escrivão às vezes põe um H que não existe
 
 
-def limpo(texto):
+def limpo(texto: str) -> str:
     """Minúsculas e sem acento, mas guarda o ç para saber que tem som de s."""
     fora = []
     for letra in texto.lower():
@@ -75,9 +77,10 @@ def limpo(texto):
     return "".join(fora)
 
 
-def pedacos(nome):
+def pedacos(nome: str) -> list[tuple[str, list[str]]]:
     """Quebra o nome em pedaços: [(o que está escrito, [trocas])]."""
-    nome, i, saida = limpo(nome), 0, []
+    nome, i = limpo(nome), 0
+    saida: list[tuple[str, list[str]]] = []
     while i < len(nome):
         for padrao, trocas in PADROES:
             m = padrao.match(nome, i)
@@ -103,7 +106,7 @@ def pedacos(nome):
     return saida
 
 
-def peso(pedaco):
+def peso(pedaco: str) -> int:
     """Atribui pesos menores às trocas mais comuns."""
     if pedaco in (
         "s",
@@ -126,7 +129,7 @@ def peso(pedaco):
     return 2 if pedaco in ("e", "o", "u") else 1
 
 
-def variantes(nome, duas=False):
+def variantes(nome: str, duas: bool = False) -> list[str]:
     """Sugere grafias alternativas em ordem de prioridade para pesquisa.
 
     Args:
@@ -138,7 +141,8 @@ def variantes(nome, duas=False):
     """
     p = pedacos(nome)
     base = [x for x, _ in p]
-    vistos, saida = {"".join(base)}, []
+    vistos = {"".join(base)}
+    saida: list[str] = []
     # Primeiro a troca mais comum de cada pedaço, depois a segunda mais
     # comum...
     uma = sorted(
@@ -172,9 +176,10 @@ def variantes(nome, duas=False):
     return saida
 
 
-def curingas(nome):
+def curingas(nome: str) -> list[str]:
     """Uma busca por letra duvidosa. Mantém ao menos três letras certas."""
-    p, saida = pedacos(nome), []
+    p = pedacos(nome)
+    saida: list[str] = []
     for i, (atual, trocas) in enumerate(p):
         if not trocas or i == 0:
             continue
@@ -185,7 +190,7 @@ def curingas(nome):
     return saida
 
 
-def expressao(nome):
+def expressao(nome: str) -> str:
     """Pega o nome certo e qualquer mistura das trocas, em texto sem acento."""
     p = pedacos(nome)
     return ("h?" if p and p[0][0] in VOGAIS else "") + "".join(
@@ -199,7 +204,7 @@ def expressao(nome):
     )
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("nome", nargs="+", help="um ou mais nomes ou sobrenomes")
     ap.add_argument(
