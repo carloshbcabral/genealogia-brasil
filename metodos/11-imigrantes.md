@@ -749,7 +749,7 @@ O [jornal de 22 de abril](https://paperspast.natlib.govt.nz/newspapers/NZTIM1909
 
 **Estados Unidos.** Escolha o porto no [guia dos arquivos nacionais](https://www.archives.gov/research/immigration/passenger-arrival.html). Se o nome estiver riscado, leia a margem esquerda. *N.O.B.* (*Not on Board*) indica que a pessoa não embarcou naquela viagem. *Tsfd* (*Transferred*) pode remeter a outra folha.
 
-No [exemplo do Antigone](https://www.archives.gov/research/immigration/passenger-manifest-annotations), em Nova York, em 1º de janeiro de 1920, siga a linha 14 da folha 3 da lista de cidadãos até a linha 8 da folha 1 da lista de estrangeiros. A anotação de volta liga as duas entradas. Cite as duas folhas e conte uma viagem.
+No [exemplo do Antigone](https://www.archives.gov/research/immigration/passenger-manifest-annotations), em Nova York, em 1º de janeiro de 1920, siga a linha 14 da folha 3 da lista de cidadãos até a linha 8 da folha 1 da lista de estrangeiros. A anotação de volta liga as duas entradas. Cite as duas folhas e conte uma viagem. Visto em 29/12/2026: as três notícias, a linha do *Adriatic* e o exemplo do *Antigone*, sem buscar nome. Dica de [carloshbcabral](https://github.com/carloshbcabral), no [PR 358](https://github.com/jotage0410/genealogia-brasil/pull/358).
 
 ## Antes de 1822
 Português no Brasil colonial: [Projeto Resgate](https://resgate.bn.gov.br), com papéis do Arquivo Histórico Ultramarino por capitania. A base "Movimentação de Portugueses no Brasil", do [Arquivo Nacional](https://www.gov.br/arquivonacional/pt-br/servicos/bases-de-dados/bases), tem 64 mil registros de 1808 a 1842, com idade, profissão e até descrição física.
