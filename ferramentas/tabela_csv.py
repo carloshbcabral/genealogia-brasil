@@ -33,18 +33,24 @@ def detectar(caminho, obrigatorias):
 
 
 def ler(caminho, colunas, obrigatorias, chave):
-    """Lê um CSV para lista de dicionários, aceitando ; , ou tab e UTF-8 ou cp1252."""
+    """
+    Lê um CSV para lista de dicionários, aceitando ; , ou tab e UTF-8 ou
+    cp1252.
+    """
     p = Path(caminho)
     if not p.exists():
         return []
     achado = detectar(p, obrigatorias)
     if achado is None:
         sys.exit(
-            f"Não entendi o cabeçalho de {p}. A primeira linha precisa ser: {';'.join(colunas)}"
+            f"Não entendi o cabeçalho de {p}. A primeira "
+            f"linha precisa ser: {';'.join(colunas)}"
         )
     texto, sinal, _, _ = achado
     saida = []
-    for bruto in csv.DictReader(io.StringIO(texto, newline=""), delimiter=sinal):
+    for bruto in csv.DictReader(
+        io.StringIO(texto, newline=""), delimiter=sinal
+    ):
         bruto.pop(None, None)
         item = {}
         for c in colunas:
@@ -58,7 +64,9 @@ def ler(caminho, colunas, obrigatorias, chave):
 
 
 def proteger(valor):
-    """Põe espaço na frente de =, +, - ou @ para a planilha não ler como conta."""
+    """
+    Põe espaço na frente de =, +, - ou @ para a planilha não ler como conta.
+    """
     texto = str(valor or "")
     return " " + texto if texto[:1] in FORMULAS else texto
 
@@ -72,10 +80,14 @@ def em_texto(valores, sinal=";"):
 
 
 def gravar(caminho, linhas, colunas, sinal=";"):
-    """Grava a planilha inteira em arquivo temporário único e troca de uma vez."""
+    """
+    Grava a planilha inteira em arquivo temporário único e troca de uma vez.
+    """
     p = Path(caminho)
     p.parent.mkdir(parents=True, exist_ok=True)
-    todas = list(colunas) + sorted({c for x in linhas for c in x if c not in colunas})
+    todas = list(colunas) + sorted(
+        {c for x in linhas for c in x if c not in colunas}
+    )
     fd, tmp_nome = tempfile.mkstemp(
         dir=str(p.parent), prefix=p.name + ".", suffix=".novo"
     )

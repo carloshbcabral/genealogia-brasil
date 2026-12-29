@@ -18,7 +18,7 @@ pasta da família é copiado: o original fica onde estava.
 """
 
 import argparse
-import datetime
+import datetime as dt
 import hashlib
 import re
 import shutil
@@ -52,7 +52,12 @@ PASTA_DO_TIPO = {
     "audio": "audios",
     "conversa": "audios",
 }
-GUARDADAS = ("evidencias", "fotos", "livros", "audios")  # as pastas que o índice cobre
+GUARDADAS = (
+    "evidencias",
+    "fotos",
+    "livros",
+    "audios",
+)  # as pastas que o índice cobre
 PADRAO = re.compile(r"^(c?\d{4}|sem-ano)_[a-z0-9-]+_[a-z0-9-]+(_\d+)?\.\w+$")
 
 
@@ -69,7 +74,9 @@ def impressao(caminho):
 
 
 def ler(casa):
-    return tabela_csv.ler(casa / "arquivos.csv", COLUNAS, ("arquivo",), "arquivo")
+    return tabela_csv.ler(
+        casa / "arquivos.csv", COLUNAS, ("arquivo",), "arquivo"
+    )
 
 
 def gravar(casa, linhas):
@@ -84,7 +91,10 @@ def todos(casa, pastas):
 
 
 def iguais(caminhos):
-    """Grupos de arquivos com o mesmo conteúdo. Só lê inteiro o que tem o mesmo tamanho."""
+    """
+    Grupos de arquivos com o mesmo conteúdo. Só lê inteiro o que tem o mesmo
+    tamanho.
+    """
     por_tamanho, grupos = {}, {}
     for p in caminhos:
         por_tamanho.setdefault(p.stat().st_size, []).append(p)
@@ -98,7 +108,10 @@ def iguais(caminhos):
 def cmd_ver(args):
     casa = Path(args.casa)
     if not casa.is_dir():
-        sys.exit(f"Não achei {casa}. Crie minha-familia/ primeiro (roteiro comecar).")
+        sys.exit(
+            f"Não achei {casa}. Crie minha-familia/ primeiro "
+            "(roteiro comecar)."
+        )
     indice = {x["arquivo"]: x for x in ler(casa)}
     arquivos = list(todos(casa, GUARDADAS))
     entrada = list(todos(casa, ["entrada"]))
@@ -118,7 +131,9 @@ def cmd_ver(args):
         if not (
             p.suffix.lower() in (".txt", ".md")
             and any(
-                q.stem == p.stem and q != p for q in arquivos if q.parent == p.parent
+                q.stem == p.stem and q != p
+                for q in arquivos
+                if q.parent == p.parent
             )
         )
     ]
@@ -167,7 +182,8 @@ def cmd_ver(args):
             [
                 n
                 for n, x in indice.items()
-                if not x["pessoas"] and x["tipo"] not in ("livro", "indice", "índice")
+                if not x["pessoas"]
+                and x["tipo"] not in ("livro", "indice", "índice")
             ],
         ),
     ]
@@ -189,7 +205,8 @@ def cmd_guardar(args):
         sys.exit(f"Não achei {args.arquivo}")
     if not re.fullmatch(r"c?\d{4}|sem-ano", args.ano):
         sys.exit(
-            "O ano tem quatro números. Não sabe ao certo? Use c1870. Não sabe? Use sem-ano."
+            "O ano tem quatro números. Não sabe ao certo? Use "
+            "c1870. Não sabe? Use sem-ano."
         )
     fim = origem.suffix.lower()
     tipo = apelido(args.tipo)
@@ -213,10 +230,13 @@ def cmd_guardar(args):
                 and impressao(p) == marca
             ):
                 sys.exit(
-                    f"Este papel já está guardado: {p.relative_to(casa).as_posix()}. Não mexi em nada."
+                    "Este papel já está guardado: "
+                    f"{p.relative_to(casa).as_posix()}. Não mexi em "
+                    "nada."
                 )
 
-        base = f"{args.ano}_{tipo}_{apelido(args.titulo or (args.de[0] if args.de else 'sem-nome'))}"
+        titulo = args.titulo or (args.de[0] if args.de else "sem-nome")
+        base = f"{args.ano}_{tipo}_{apelido(titulo)}"
         novo, n = destino / f"{base}{fim}", 2
         while (novo.exists() and novo != origem) or (
             novo != origem and novo.with_suffix(".txt").exists()
@@ -246,9 +266,11 @@ def cmd_guardar(args):
             "resumo": args.resumo or "",
             "link": args.link or "",
             "nome_original": antes,
-            "guardado_em": datetime.date.today().isoformat(),
+            "guardado_em": dt.date.today().isoformat(),
         }
-        if velha:  # já estava no índice: mantém o que não foi dito agora e o primeiro nome original
+        # já estava no índice: mantém o que não foi dito agora e o primeiro
+        # nome original
+        if velha:
             velha.update(
                 {
                     k: v
@@ -259,7 +281,10 @@ def cmd_guardar(args):
         else:
             linhas.append(dados)
         gravar(casa, linhas)
-    print(f"{'Guardei' if dentro else 'Copiei'}: {dados['arquivo']}  (era {antes})")
+    print(
+        f"{'Guardei' if dentro else 'Copiei'}: {dados['arquivo']}  "
+        f"(era {antes})"
+    )
     if dentro and antes != dados["arquivo"]:
         citam = [
             p.relative_to(casa).as_posix()
@@ -268,12 +293,18 @@ def cmd_guardar(args):
             and origem.name in p.read_text("utf-8", errors="replace")
         ]
         if citam:
-            print("O nome antigo está citado em: " + ", ".join(citam) + ". Troque lá.")
+            print(
+                "O nome antigo está citado em: "
+                + ", ".join(citam)
+                + ". Troque lá."
+            )
     if len(pares) > 1:
         print("O texto que estava ao lado foi junto.")
     elif fim in IMAGEM | AUDIO | {".pdf"} and pasta != "fotos":
         print(
-            f"Falta o texto. Transcreva em {novo.with_suffix('.txt').relative_to(casa)}, para a busca de nomes enxergar."
+            "Falta o texto. Transcreva em "
+            f"{novo.with_suffix('.txt').relative_to(casa)}, para a "
+            "busca de nomes enxergar."
         )
 
 
@@ -283,7 +314,9 @@ def cmd_achar(args):
     if not alvo:
         sys.exit("Diga um nome.")
     achou = 0
-    for x in sorted(linhas, key=lambda x: re.sub(r"\D", "", x["ano"]) or "9999"):
+    for x in sorted(
+        linhas, key=lambda x: re.sub(r"\D", "", x["ano"]) or "9999"
+    ):
         for nome in [*partes(x["pessoas"]), x["resumo"]]:
             p = (
                 palavras(nome)
@@ -291,10 +324,16 @@ def cmd_achar(args):
                 else re.findall(r"\w+", limpo(nome))
             )
             leitor = Leitor(set(p))
-            if all(leitor.formas(w, prenome=i == 0) for i, w in enumerate(alvo)):
+            if all(
+                leitor.formas(w, prenome=i == 0) for i, w in enumerate(alvo)
+            ):
                 achou += 1
                 print(
-                    f"{x['ano']}  {x['tipo']}: {x['resumo'] or 'sem resumo'}\n      {x['arquivo']}"
+                    (
+                        f"{x['ano']}  {x['tipo']}: "
+                        f"{x['resumo'] or 'sem resumo'}\n      "
+                        f"{x['arquivo']}"
+                    )
                     + (f"  lido: {x['lido']}" if x["lido"] else "")
                     + (f"\n      {x['link']}" if x["link"] else "")
                 )
@@ -302,17 +341,23 @@ def cmd_achar(args):
     print(
         f"\n{achou} papel(is) de {args.nome}."
         if achou
-        else f'Nenhum papel de {args.nome} no índice. Procure também nos textos: nomes.py texto minha-familia --so "{args.nome}"'
+        else (
+            f"Nenhum papel de {args.nome} no índice. Procure também nos "
+            f'textos: nomes.py texto minha-familia --so "{args.nome}"'
+        )
     )
 
 
 def main():
     ap = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     comum = argparse.ArgumentParser(add_help=False)
     comum.add_argument(
-        "--casa", default=str(CASA), help="a pasta da família (padrão: minha-familia)"
+        "--casa",
+        default=str(CASA),
+        help="a pasta da família (padrão: minha-familia)",
     )
     sub = ap.add_subparsers(dest="comando", required=True)
 
@@ -321,7 +366,9 @@ def main():
     s.set_defaults(func=cmd_ver)
 
     s = sub.add_parser(
-        "guardar", parents=[comum], help="dá nome, põe na pasta e anota no índice"
+        "guardar",
+        parents=[comum],
+        help="dá nome, põe na pasta e anota no índice",
     )
     s.add_argument("arquivo")
     s.add_argument(
@@ -330,25 +377,36 @@ def main():
     s.add_argument(
         "--tipo",
         required=True,
-        help="batismo, casamento, obito, certidao, inventario, escritura, jornal, foto, livro...",
+        help=(
+            "batismo, casamento, obito, certidao, inventario, "
+            "escritura, jornal, foto, livro..."
+        ),
     )
     s.add_argument(
         "--de",
         action="append",
         default=[],
-        help="quem aparece; repita para cada pessoa. A primeira dá nome ao arquivo",
+        help=(
+            "quem aparece; repita para cada pessoa. A primeira dá nome "
+            "ao arquivo"
+        ),
     )
-    s.add_argument("--titulo", help="usa isto no nome do arquivo em vez da pessoa")
+    s.add_argument(
+        "--titulo", help="usa isto no nome do arquivo em vez da pessoa"
+    )
     s.add_argument("--lugar")
     s.add_argument(
-        "--lido", choices=["imagem", "transcrição", "índice", "livro", "não lido"]
+        "--lido",
+        choices=["imagem", "transcrição", "índice", "livro", "não lido"],
     )
     s.add_argument("--resumo", help="uma frase: o que o papel diz")
     s.add_argument("--link")
     s.add_argument("--pasta", choices=GUARDADAS)
     s.set_defaults(func=cmd_guardar)
 
-    s = sub.add_parser("achar", parents=[comum], help="os papéis de uma pessoa")
+    s = sub.add_parser(
+        "achar", parents=[comum], help="os papéis de uma pessoa"
+    )
     s.add_argument("nome")
     s.set_defaults(func=cmd_achar)
 

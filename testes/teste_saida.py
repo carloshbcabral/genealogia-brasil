@@ -17,7 +17,10 @@ FALTA = """no fim do script, antes do main(), ponha:
 
 
 class Acentos(unittest.TestCase):
-    """O PYTHONIOENCODING imita, em qualquer sistema, o Windows com a saída lida por outro programa."""
+    """
+    O PYTHONIOENCODING imita, em qualquer sistema, o Windows com a saída
+    lida por outro programa.
+    """
 
     def roda(self, *comando, tabela="cp1252"):
         ambiente = {**os.environ, "PYTHONIOENCODING": tabela}
@@ -43,7 +46,9 @@ class Acentos(unittest.TestCase):
             with self.subTest(script.name):
                 _, saida, erro = self.roda(script, "--help")
                 self.assertRegex(
-                    (saida + erro).decode("utf-8", "replace"), "[áéíóúâêôãõç]", FALTA
+                    (saida + erro).decode("utf-8", "replace"),
+                    "[áéíóúâêôãõç]",
+                    FALTA,
                 )
                 self.assertNotIn(
                     "\ufffd", (saida + erro).decode("utf-8", "replace"), FALTA
