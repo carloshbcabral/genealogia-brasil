@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""Lista as grafias prováveis de um nome em papel antigo e no índice.
+"""Sugere grafias de um nome para pesquisar em documentos e índices.
 
-O escrivão escrevia de ouvido, e a máquina erra por cima. O script troca o que
-costuma ser trocado (s e z, i e y, letra dobrada, ph e f, c e q...) e devolve:
-  1. as grafias com uma troca, da mais comum para a mais rara;
-  2. buscas com curinga, para sites que aceitam "?" (uma letra) e "*" (várias);
-  3. uma expressão regular que pega todas, para usar em buscar_texto.py.
+O programa ordena as trocas mais comuns, como s por z, i por y ou ph por f.
+Também gera consultas com os curingas ? e * e uma expressão regular para
+buscar_texto.py. Use --duas para combinar duas trocas no mesmo nome.
 
 Uso:
-  python3 grafias.py Menezes
-  python3 grafias.py Moraes --duas      (inclui duas trocas ao mesmo tempo)
+    python3 grafias.py Menezes
+    python3 grafias.py Moraes --duas
 """
 
 import argparse
@@ -106,9 +104,7 @@ def pedacos(nome):
 
 
 def peso(pedaco):
-    """
-    Quanto menor, mais comum é a troca: som de s, i e y, finais em es e ais.
-    """
+    """Atribui pesos menores às trocas mais comuns."""
     if pedaco in (
         "s",
         "ss",
@@ -131,6 +127,15 @@ def peso(pedaco):
 
 
 def variantes(nome, duas=False):
+    """Sugere grafias alternativas em ordem de prioridade para pesquisa.
+
+    Args:
+        nome: Nome ou sobrenome a pesquisar.
+        duas: Inclui combinações das trocas mais comuns em duas posições.
+
+    Returns:
+        Uma lista de grafias alternativas sem a forma original.
+    """
     p = pedacos(nome)
     base = [x for x, _ in p]
     vistos, saida = {"".join(base)}, []
