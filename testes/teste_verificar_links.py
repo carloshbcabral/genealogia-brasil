@@ -9,9 +9,8 @@ import unittest
 import urllib.error
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RAIZ / "ferramentas"))
-import verificar_links  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
+import verificar_links
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
