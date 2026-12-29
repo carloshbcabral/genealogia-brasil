@@ -12,10 +12,11 @@ import unittest
 from pathlib import Path
 from types import ModuleType
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
+import arquivos
+import nomes
+
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RAIZ / "ferramentas"))
-import arquivos  # noqa: E402
-import nomes  # noqa: E402
 
 DADOS = RAIZ / "exemplo" / "arvore" / "dados"
 
@@ -47,6 +48,25 @@ class Base(unittest.TestCase):
 
 
 class Lista(Base):
+    def test_arvore_invalida_preserva_lista_existente(self) -> None:
+        original = "nome;ano\nRita Curió;1871\n"
+        self.lista.write_text(original, encoding="utf-8")
+        for dados in (
+            [],
+            {"pessoas": "texto"},
+            {"pessoas": [None]},
+            {"pessoas": [{"pos": True, "nome": "Rita Curió"}]},
+            {"pessoas": [{"pos": 0}]},
+        ):
+            with self.subTest(dados=dados):
+                (self.casa / "pessoas.json").write_text(
+                    json.dumps(dados), encoding="utf-8"
+                )
+                aviso = self.nomes("montar", self.casa)
+                self.assertIn("Não foi possível ler a árvore", aviso)
+                self.assertNotIn("Rita Curió", aviso)
+                self.assertEqual(self.lista.read_text("utf-8"), original)
+
     def test_montar_nao_poe_vivo_nem_repete(self) -> None:
         self.nomes("montar", DADOS)
         antes = self.lista.read_text("utf-8-sig")

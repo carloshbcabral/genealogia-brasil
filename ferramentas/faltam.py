@@ -31,14 +31,15 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import TypedDict
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "arvore"))
+import arquivos
+import auditar
+import buscas
+import monta
+import nomes
+
 AQUI = Path(__file__).resolve().parent
-sys.path.insert(0, str(AQUI))
-sys.path.insert(0, str(AQUI / "arvore"))
-import arquivos  # noqa: E402
-import auditar  # noqa: E402
-import buscas  # noqa: E402
-import monta  # noqa: E402
-import nomes  # noqa: E402
 
 Linha = dict[str, str]
 Papel = tuple[str, bool, bool]
@@ -198,13 +199,27 @@ ORDEM = {"indice": 0, "achado": 0, "metade": 1, "nunca": 2, "zero": 3}
 
 
 def ano(
-    bloco: object, texto: str | None = "", morte: bool = False
+    bloco: object, texto: object = "", morte: bool = False
 ) -> tuple[int | None, bool]:
     """Extrai o ano da ficha ou do resumo e indica se é aproximado."""
     a, aprox, _ = auditar._ano_e_aprox(
-        bloco, texto or "", "morte" if morte else "nasc"
+        bloco, texto, "morte" if morte else "nasc"
     )
     return a, aprox
+
+
+def _texto(valor: object, padrao: str = "") -> str:
+    """Usa o padrão quando o campo textual da ficha está vazio ou inválido."""
+    return valor if isinstance(valor, str) and valor else padrao
+
+
+def _slug_lugar(bloco: object) -> str | None:
+    """Extrai a referência ao lugar de um nascimento ou óbito."""
+    if isinstance(bloco, dict):
+        slug = bloco.get("lugar")
+        if isinstance(slug, str):
+            return slug
+    return None
 
 
 class Arvore:
@@ -213,7 +228,7 @@ class Arvore:
     def __init__(self, pasta: Path | str, hoje: int = HOJE) -> None:
         pasta, avisos = Path(pasta), []
         bf = monta.le(pasta, "familia.json", None, avisos)
-        self.titulo, self.hoje = bf.get("titulo") or "Sua família", hoje
+        self.titulo, self.hoje = _texto(bf.get("titulo"), "Sua família"), hoje
         self.fora = {
             q
             for q in monta.lista(bf.get("fora"))
@@ -235,7 +250,7 @@ class Arvore:
             )
         }
         self.p = {
-            x["pos"]: x
+            numero: x
             for x in monta.fichas(
                 monta.le(
                     pasta, "pessoas.json", "pessoas", avisos, obrigatorio=True
@@ -244,10 +259,10 @@ class Arvore:
                 "pessoas.json",
                 avisos,
             )
-            if isinstance(x.get("pos"), int)
-            and not isinstance(x["pos"], bool)
-            and x["pos"] >= 1
-            and not self.e_fora(x["pos"])
+            if isinstance(numero := x.get("pos"), int)
+            and not isinstance(numero, bool)
+            and numero >= 1
+            and not self.e_fora(numero)
         }
         grupos = {}
         for pos in self.p:
@@ -308,8 +323,8 @@ class Arvore:
             return None
         x = self.lugares.get(slug) or {}
         return {
-            "nome": x.get("nome") or str(slug).replace("-", " ").title(),
-            "regiao": x.get("regiao") or "",
+            "nome": _texto(x.get("nome"), slug.replace("-", " ").title()),
+            "regiao": _texto(x.get("regiao")),
         }
 
     def caminho_fraco(self, pos: int) -> int | None:
@@ -332,7 +347,7 @@ def filhos(a: Arvore, pos: int) -> list[int]:
     if (pos >> 1) in a.vivas:  # da pessoa viva não se usa nem a data
         return []
     irmaos = [
-        nomes.anos_do_resumo(i.get("anos"))
+        nomes.anos_do_resumo(_texto(i.get("anos")))
         for i in monta.lista(f.get("irmaos"))
         if isinstance(i, dict)
         and not i.get("lado")
@@ -357,11 +372,7 @@ def janela(
     """Estima o período e o lugar do fato e indica como foram obtidos."""
     p, crias = a.p[pos], filhos(a, pos)
     nasc, n_aprox = ano(p.get("nasc"), p.get("anos"))
-    n_lugar = (
-        (p.get("nasc") or {}).get("lugar")
-        if isinstance(p.get("nasc"), dict)
-        else None
-    )
+    n_lugar = _slug_lugar(p.get("nasc"))
     if fato == "nascimento":
         if nasc is not None:
             return (
@@ -381,11 +392,7 @@ def janela(
         )
     if fato == "óbito":
         morte, m_aprox = ano(p.get("morte"), p.get("anos"), morte=True)
-        m_lugar = (
-            (p.get("morte") or {}).get("lugar")
-            if isinstance(p.get("morte"), dict)
-            else None
-        )
+        m_lugar = _slug_lugar(p.get("morte"))
         if morte is not None:
             return (
                 (
@@ -441,8 +448,7 @@ def janela(
             p,
         )
         if x is not None
-        and isinstance(x.get("nasc"), dict)
-        and (local := a.lugar(x["nasc"].get("lugar"))) is not None
+        and (local := a.lugar(_slug_lugar(x.get("nasc")))) is not None
     ]
     palpites = list(dict.fromkeys(x["nome"] for x in perto_dela))[:2]
     lugar = (

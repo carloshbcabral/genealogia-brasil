@@ -10,10 +10,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
+import pdf_texto
+
 RAIZ = Path(__file__).resolve().parent.parent
 FERRAMENTAS = RAIZ / "ferramentas"
-sys.path.insert(0, str(FERRAMENTAS))
-import pdf_texto  # noqa: E402
 
 FALTA = """no fim do script, antes do main(), ponha:
     from saida import acentos

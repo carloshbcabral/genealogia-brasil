@@ -10,9 +10,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-RAIZ = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RAIZ / "ferramentas"))
-import pdf_texto  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
+import pdf_texto
 
 
 class PdfTexto(unittest.TestCase):

@@ -19,11 +19,11 @@ from collections.abc import Iterable
 from typing import TypedDict
 from unittest.mock import patch
 
-AQUI = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(AQUI))
-sys.dont_write_bytecode = True
-import monta  # noqa: E402 - depende do caminho local definido acima
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import monta
 
+sys.dont_write_bytecode = True
+AQUI = pathlib.Path(__file__).resolve().parent
 EXEMPLO = AQUI.parent.parent / "exemplo" / "arvore" / "dados"
 EXEMPLO_FOTOS = AQUI.parent.parent / "exemplo" / "arvore" / "fotos"
 HOJE = 2026
@@ -40,14 +40,66 @@ class Familia(TypedDict):
     ramos: dict[str, dict[str, str]]
 
 
+class Parente(TypedDict):
+    """Campos consultados nos testes de parentes próximos."""
+
+    vivo: bool
+    nome: str
+    filhos: list[Parente]
+    anos: str
+    nota: str
+    lado: str
+
+
+class Fato(TypedDict):
+    """Dados de um evento usado na conferência de fontes."""
+
+    ano: int | None
+    docs: list[str]
+
+
+class Pessoa(TypedDict):
+    """Campos da árvore verificados nos testes."""
+
+    pos: int
+    nome: str
+    vivo: bool
+    nivel: str
+    fatos: list[Fato]
+    irmaos: list[Parente]
+    filhos: list[Parente]
+    conjuge: list[Parente]
+    historia: list[str]
+    mesmo_que: int
+    anos: str
+    outros_nomes: list[str]
+
+
+class Documento(TypedDict):
+    """Fonte publicada na página."""
+
+    slug: str
+    explicacao: str
+    foto: str | None
+    link: str | None
+    data: str
+    papeis: list[monta.Ficha]
+
+
+class Historia(TypedDict):
+    """Blocos de conteúdo da história."""
+
+    blocos: list[monta.Ficha]
+
+
 class Dados(TypedDict):
     """Dados da árvore incorporados ao HTML de teste."""
 
-    historias: list[monta.Ficha]
+    historias: list[Historia]
     fotos: dict[str, str]
     familia: Familia
-    pessoas: list[monta.Ficha]
-    documentos: list[monta.Ficha]
+    pessoas: list[Pessoa]
+    documentos: list[Documento]
     lugares: list[monta.Ficha]
 
 
@@ -59,7 +111,17 @@ def dados_de(pagina: str) -> Dados:
     )
     if not dados:
         raise AssertionError("Faltam os dados da árvore no HTML")
-    return json.loads(dados[1])
+    pacote = json.loads(dados[1])
+    if not isinstance(pacote, dict):
+        raise AssertionError("A árvore deve ser um objeto JSON")
+    return {
+        "familia": pacote["familia"],
+        "pessoas": pacote["pessoas"],
+        "documentos": pacote["documentos"],
+        "historias": pacote["historias"],
+        "lugares": pacote["lugares"],
+        "fotos": pacote["fotos"],
+    }
 
 
 class Base(unittest.TestCase):

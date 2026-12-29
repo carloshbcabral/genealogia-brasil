@@ -13,9 +13,8 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-RAIZ = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RAIZ / "ferramentas"))
-import lugar  # noqa: E402 - depende do caminho local definido acima
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
+import lugar
 
 (
     VOTORANTIM,

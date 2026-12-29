@@ -12,12 +12,13 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
+import arquivos
+import buscas
+import faltam
+import nomes
+
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RAIZ / "ferramentas"))
-import arquivos  # noqa: E402
-import buscas  # noqa: E402
-import faltam  # noqa: E402
-import nomes  # noqa: E402
 
 EXEMPLO = RAIZ / "exemplo" / "arvore" / "dados"
 LUGARES = [

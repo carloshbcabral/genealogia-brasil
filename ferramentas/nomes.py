@@ -28,7 +28,7 @@ import unicodedata
 from collections import OrderedDict
 from collections.abc import Iterable, Iterator
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "arvore"))
@@ -439,7 +439,7 @@ TITULOS = {
 
 Linha = dict[str, str]
 # As fichas JSON de entrada variam entre pessoas, documentos e lugares.
-Ficha = dict[str, Any]
+Ficha = dict[str, object]
 Sobrenomes = dict[str, dict[str, list[tuple[int, str, str]]]]
 
 
@@ -730,6 +730,32 @@ def anos_do_resumo(texto: str) -> tuple[int | None, int | None]:
     return None if outro else todos[0], morreu
 
 
+def _ficha(valor: object, campo: str) -> Ficha:
+    """Valida um objeto JSON sem expor o conteúdo nos erros."""
+    if not isinstance(valor, dict):
+        raise ValueError(f"Esperado um objeto em {campo}.")
+    return {k: v for k, v in valor.items() if isinstance(k, str)}
+
+
+def _fichas(dados: Ficha, campo: str) -> Iterator[Ficha]:
+    """Percorre uma lista opcional de fichas sem descartar dados inválidos."""
+    itens = dados.get(campo)
+    if itens is None:
+        return
+    if not isinstance(itens, list):
+        raise ValueError(f"Esperada uma lista em {campo}.")
+    for item in itens:
+        yield _ficha(item, campo)
+
+
+def _texto(dados: Ficha, campo: str) -> str:
+    """Obtém um campo textual obrigatório da árvore."""
+    valor = dados.get(campo)
+    if not isinstance(valor, str):
+        raise ValueError(f"Esperado um texto em {campo}.")
+    return valor
+
+
 def da_arvore(pasta: str | Path) -> tuple[list[Linha], int, list[str]]:
     """Lê as fichas da árvore para montar a lista de nomes.
 
@@ -739,28 +765,46 @@ def da_arvore(pasta: str | Path) -> tuple[list[Linha], int, list[str]]:
     Returns:
         Uma tupla com linhas individuais, pessoas possivelmente vivas e
         nomes coletivos que ainda precisam ser separados.
+
+    Raises:
+        ValueError: Se os arquivos contiverem dados malformados.
     """
 
-    def abre(nome: str, vazio: Ficha) -> Ficha:
+    def abre(nome: str) -> Ficha:
         p = Path(pasta) / nome
-        return json.loads(p.read_text("utf-8")) if p.exists() else vazio
+        return (
+            _ficha(json.loads(p.read_text("utf-8")), nome)
+            if p.exists()
+            else {}
+        )
 
-    dados = abre("pessoas.json", {})
-    docs = abre("documentos.json", {}).get("documentos", [])
+    dados = abre("pessoas.json")
+    docs = list(_fichas(abre("documentos.json"), "documentos"))
     lugares = {
-        x["slug"]: x["nome"]
-        for x in abre("lugares.json", {}).get("lugares", [])
+        _texto(x, "slug"): _texto(x, "nome")
+        for x in _fichas(abre("lugares.json"), "lugares")
     }
-    familia = abre("familia.json", {})
-    ramos: dict[int, str] = {
-        int(k): v.get("nome", "")
-        for k, v in (familia.get("ramos") or {}).items()
+    familia = abre("familia.json")
+    ramos = {
+        int(k): str(_ficha(v, "ramos").get("nome") or "")
+        for k, v in _ficha(familia.get("ramos") or {}, "ramos").items()
     }
-    fora = {
-        q for q in (familia.get("fora") or []) if isinstance(q, int) and q > 1
-    }
-    gente = {p["pos"]: p for p in dados.get("pessoas", [])}
-    linhas, vivos = [], 0
+    omitidos = familia.get("fora") or []
+    if not isinstance(omitidos, list):
+        raise ValueError("Esperada uma lista de posições em fora.")
+    fora = {q for q in omitidos if isinstance(q, int) and q > 1}
+    gente: dict[int, Ficha] = {}
+    for pessoa in _fichas(dados, "pessoas"):
+        posicao = pessoa.get("pos")
+        if (
+            not isinstance(posicao, int)
+            or isinstance(posicao, bool)
+            or posicao < 1
+        ):
+            raise ValueError("Posição inválida em pessoas.json.")
+        gente[posicao] = pessoa
+    linhas: list[Linha] = []
+    vivos = 0
 
     def e_fora(pos: int) -> bool:
         while pos > 1:
@@ -837,7 +881,10 @@ def da_arvore(pasta: str | Path) -> tuple[list[Linha], int, list[str]]:
         # "entre 1900 e 1950" vale 1950; "depois de 1900" vale como sem data
         if nasceu is not None and nasceu != 0:
             nasceu = _monta.nasceu_ate(
-                HOJE, nasceu, (x.get("nasc") or {}).get("texto"), x.get("anos")
+                HOJE,
+                nasceu,
+                _ficha(x.get("nasc") or {}, "nasc").get("texto"),
+                x.get("anos"),
             )
         return morreu in (None, "", 0) and (
             nasceu > HOJE - VIVO
@@ -846,12 +893,13 @@ def da_arvore(pasta: str | Path) -> tuple[list[Linha], int, list[str]]:
         )
 
     def anos(x: Ficha) -> tuple[int | None, int | str | None]:
-        n, m = x.get("nasc") or {}, x.get("morte") or {}
+        n = _ficha(x.get("nasc") or {}, "nasc")
+        m = _ficha(x.get("morte") or {}, "morte")
         nasceu, morreu = (
             _monta.ano_de(n.get("ano")),
             _monta.ano_de(m.get("ano")) or ("sim" if m.get("texto") else None),
         )
-        texto = x.get("anos") or ""
+        texto = str(x.get("anos") or "")
         n_resumo, m_resumo = anos_do_resumo(texto)
         return nasceu or n_resumo, morreu or m_resumo or (
             "sim" if _monta.tem_morte(texto) else None
@@ -860,12 +908,12 @@ def da_arvore(pasta: str | Path) -> tuple[list[Linha], int, list[str]]:
     def nome_de(pos: int) -> str:
         p = gente.get(pos)
         if (
-            not p
+            p is None
             or e_fora(pos)
             or grupo_vivo.get(raiz_por_pos.get(pos, pos), False)
         ):
             return ""
-        return str(p["nome"])
+        return _texto(p, "nome")
 
     def ramo_de(pos: int) -> str:
         while pos > 7:
@@ -891,18 +939,25 @@ def da_arvore(pasta: str | Path) -> tuple[list[Linha], int, list[str]]:
             x for x in (nome_de(pos * 2), nome_de(pos * 2 + 1)) if x
         )
         pares = [
-            x["nome"]
-            for x in p.get("pares") or []
+            _texto(x, "nome")
+            for x in _fichas(p, "pares")
             if not viva(x, *anos(x), pos.bit_length())
         ]
         p_vivo = grupo_vivo[raiz_g]
         if p_vivo:
             vivos += 1
         else:
+            eventos = [
+                _ficha(p.get("nasc") or {}, "nasc"),
+                _ficha(p.get("morte") or {}, "morte"),
+                *_fichas(p, "fatos"),
+            ]
             onde = {
-                lugares.get((p.get(c) or {}).get("lugar"))
-                for c in ("nasc", "morte")
-            } | {lugares.get(f.get("lugar")) for f in p.get("fatos") or []}
+                lugares.get(str(f.get("lugar") or ""), "") for f in eventos
+            }
+            variantes_nome = p.get("outros_nomes") or []
+            if not isinstance(variantes_nome, list):
+                raise ValueError("Esperada uma lista em outros_nomes.")
             mulher = p.get("sexo") == "F" if p.get("sexo") else pos % 2
             geracao = {
                 3: ("avô", "avó"),
@@ -913,8 +968,8 @@ def da_arvore(pasta: str | Path) -> tuple[list[Linha], int, list[str]]:
             ]
             linhas.append(
                 linha(
-                    p["nome"],
-                    outras_formas="|".join(p.get("outros_nomes") or []),
+                    _texto(p, "nome"),
+                    outras_formas="|".join(variantes_nome),
                     sexo=p.get("sexo"),
                     nasceu=nasceu,
                     morreu=morreu if morreu != "sim" else "",
@@ -933,12 +988,14 @@ def da_arvore(pasta: str | Path) -> tuple[list[Linha], int, list[str]]:
 
         def desce_filhos(
             genitor: Ficha,
-            filhos: Iterable[object] | None,
+            filhos: object,
             geracao_pai: int,
             pos: int = pos,
         ) -> None:
             nonlocal vivos
-            for filho in filhos or []:
+            if not isinstance(filhos, list):
+                return
+            for filho in filhos:
                 if not isinstance(filho, dict) or not filho.get("nome"):
                     continue
                 fn, fm = anos(filho)
@@ -946,14 +1003,16 @@ def da_arvore(pasta: str | Path) -> tuple[list[Linha], int, list[str]]:
                 if viva(filho, fn, fm, ger_filho):
                     vivos += 1
                     continue
-                pai_nome = "" if genitor.get("vivo") else genitor["nome"]
+                pai_nome = (
+                    "" if genitor.get("vivo") else _texto(genitor, "nome")
+                )
                 rot_filho = (
                     "filha de" if filho.get("sexo") == "F" else "filho de"
                 )
                 quem_f = f"{rot_filho} {pai_nome}" if pai_nome else "parente"
                 linhas.append(
                     linha(
-                        filho["nome"],
+                        _texto(filho, "nome"),
                         sexo=filho.get("sexo"),
                         nasceu=fn,
                         morreu=fm if fm != "sim" else "",
@@ -966,11 +1025,16 @@ def da_arvore(pasta: str | Path) -> tuple[list[Linha], int, list[str]]:
 
         grupos = [
             ("irmaos", pais, "", "irmão de"),
-            ("pares", "", "" if p_vivo else p["nome"], "teve filhos com"),
+            (
+                "pares",
+                "",
+                "" if p_vivo else _texto(p, "nome"),
+                "teve filhos com",
+            ),
             ("irmaos_e_filhos", "", "", None),
         ]
         for campo, dos_pais, par, rotulo in grupos:
-            for x in p.get(campo) or []:
+            for x in _fichas(p, campo):
                 n, m = anos(x)
                 eh_vivo = viva(x, n, m, pos.bit_length())
                 if eh_vivo:
@@ -1001,7 +1065,7 @@ def da_arvore(pasta: str | Path) -> tuple[list[Linha], int, list[str]]:
                         quem = "parente"
                     linhas.append(
                         linha(
-                            x["nome"],
+                            _texto(x, "nome"),
                             sexo=x.get("sexo"),
                             nasceu=n,
                             morreu=m if m != "sim" else "",
@@ -1016,24 +1080,30 @@ def da_arvore(pasta: str | Path) -> tuple[list[Linha], int, list[str]]:
                 )
     linhas.extend(
         linha(
-            x["nome"],
+            _texto(x, "nome"),
             tipo="não é",
             quem_e=x.get("motivo") or x.get("situacao") or "descartado",
         )
-        for x in dados.get("descartados") or []
+        for x in _fichas(dados, "descartados")
     )
-    for d in abre("documentos.json", {}).get("documentos", []):
-        for x in d.get("papeis") or []:
+    for d in docs:
+        for x in _fichas(d, "papeis"):
             if x.get("nome") and not x.get("pos"):
                 # adulto num papel de menos de 95 anos ainda pode estar vivo
-                if not d.get("ano") or d["ano"] > HOJE - VIVO + 15:
+                ano_doc = d.get("ano")
+                if (
+                    not isinstance(ano_doc, int)
+                    or isinstance(ano_doc, bool)
+                    or not ano_doc
+                    or ano_doc > HOJE - VIVO + 15
+                ):
                     vivos += 1
                 else:
                     linhas.append(
                         linha(
-                            x["nome"],
+                            _texto(x, "nome"),
                             tipo="ligado",
-                            lugares=lugares.get(d.get("lugar"), ""),
+                            lugares=lugares.get(str(d.get("lugar") or ""), ""),
                             quem_e=(
                                 f"{x.get('papel') or 'citado'}, {d['titulo']}"
                             ),
@@ -1497,7 +1567,10 @@ def achar(linhas: list[Linha], nome: str) -> list[Linha]:
 def cmd_montar(args: argparse.Namespace) -> None:
     if not (Path(args.dados) / "pessoas.json").exists():
         sys.exit(f"Não achei pessoas.json em {args.dados}")
-    novas, vivos, juntos = da_arvore(args.dados)
+    try:
+        novas, vivos, juntos = da_arvore(args.dados)
+    except ValueError as erro:
+        sys.exit(f"Não foi possível ler a árvore. {erro}")
     with tabela_csv.trava(args.lista):
         lista = ler(args.lista) if Path(args.lista).exists() else []
         entrou = mudou = 0

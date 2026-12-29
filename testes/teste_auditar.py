@@ -8,9 +8,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
+import auditar
+
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RAIZ / "ferramentas"))
-import auditar  # noqa: E402
 
 EXEMPLO = RAIZ / "exemplo" / "arvore" / "dados"
 

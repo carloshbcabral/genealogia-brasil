@@ -28,8 +28,8 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
-from collections.abc import Collection, Iterable, Mapping
-from typing import Any, ClassVar, overload
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from typing import ClassVar, overload
 
 AQUI = pathlib.Path(__file__).resolve().parent
 TETO = (
@@ -99,12 +99,27 @@ LIGACAO = {
 
 
 # As fichas JSON aceitam campos livres e estruturas distintas por arquivo.
-Ficha = dict[str, Any]
+Ficha = dict[str, object]
 Fotos = dict[str, pathlib.Path]
 
 
-def lista(v: object) -> list[Any]:
+def lista(v: object) -> Sequence[object]:
     return v if isinstance(v, list) else [v] if v else []
+
+
+def _posicao(pessoa: Ficha) -> int:
+    """Recupera a posição numérica de uma ficha já validada."""
+    pos = pessoa["pos"]
+    if not isinstance(pos, int) or isinstance(pos, bool) or pos < 1:
+        raise ValueError(f"Posição inválida: {pos}")
+    return pos
+
+
+def _registros(valor: object) -> Iterable[Ficha]:
+    """Percorre os objetos de uma lista de parentes ou fatos."""
+    for item in lista(valor):
+        if isinstance(item, dict):
+            yield item
 
 
 def ano_de(v: object) -> int | None:
@@ -201,7 +216,7 @@ def le(
         avisos.append(f"{nome}: não deu para ler ({e})")
         return {}
     if isinstance(d, dict):
-        return d
+        return {k: v for k, v in d.items() if isinstance(k, str)}
     if isinstance(d, list) and chave is not None and chave != "":
         return {chave: d}
     avisos.append(f"{nome}: formato desconhecido, ficou de fora")
@@ -210,7 +225,7 @@ def le(
 
 def fichas(d: Ficha, chave: str, nome: str, avisos: list[str]) -> list[Ficha]:
     """A lista de fichas, sem o que não for ficha."""
-    r = []
+    r: list[Ficha] = []
     for x in lista(d.get(chave)):
         if isinstance(x, dict):
             r.append(x)
@@ -245,7 +260,7 @@ def parece_viva_grupo(
     membros: list[Ficha], docs: list[Ficha], hoje: int
 ) -> str | None:
     """Avalia juntas as fichas da mesma pessoa ligadas por mesmo_que."""
-    posicoes = {m["pos"] for m in membros}
+    posicoes = {_posicao(m) for m in membros}
     anos, nascs = [], []
     for p in membros:
         m = p.get("morte")
@@ -270,11 +285,9 @@ def parece_viva_grupo(
                 ):
                     return None
                 anos.append(ano_de(f.get("ano")))
-        n = (
-            p["nasc"]
-            if isinstance(p.get("nasc"), dict)
-            else {"texto": p.get("nasc")}
-        )
+        n = p.get("nasc")
+        if not isinstance(n, dict):
+            n = {"texto": n}
         nasc = nasceu_ate(hoje, n.get("ano"), n.get("texto"), p.get("anos"))
         if nasc is not None and nasc != 0:
             nascs.append(nasc)
@@ -663,8 +676,7 @@ def monta(
     brutos_p = fichas(bp, "pessoas", "pessoas.json", avisos)
     brutos = fichas(bd, "documentos", "documentos.json", avisos)
 
-    todas_validas = []
-    por_pos_todos = {}
+    por_pos_todos: dict[int, Ficha] = {}
     for raw in brutos_p:
         pos = raw.get("pos")
         if (
@@ -682,13 +694,11 @@ def monta(
         p = dict(raw)
         p["nome"] = " ".join(str(p["nome"]).split())
         por_pos_todos[pos] = p
-        todas_validas.append(p)
 
     # Resolve mesmo_que em cada ficha (sem ciclos nem alvos inexistentes)
     # considerando também quem está em 'fora'
     raiz_grupo = {}
-    for p in todas_validas:
-        pos = p["pos"]
+    for pos, p in por_pos_todos.items():
         mq = p.get("mesmo_que")
         if mq is None:
             raiz_grupo[pos] = pos
@@ -746,8 +756,8 @@ def monta(
     # Agrupa canônica + ponteiros (incluindo quem está em 'fora') e decide
     # vivo/morto antes de chamar anota()
     grupos = {}
-    for p in todas_validas:
-        grupos.setdefault(raiz_grupo[p["pos"]], []).append(p)
+    for pos, p in por_pos_todos.items():
+        grupos.setdefault(raiz_grupo[pos], []).append(p)
 
     grupo_vivo = {}
     motivo_por_grupo = {}
@@ -764,26 +774,23 @@ def monta(
 
     # Agora aplica 'fora'; ponteiros cuja canônica saiu herdam dados e
     # proteções do grupo
-    validas = []
-    por_pos_bruto = {}
-    for p in todas_validas:
-        pos = p["pos"]
+    por_pos_bruto: dict[int, Ficha] = {}
+    for pos, p in por_pos_todos.items():
         if e_fora(pos):
             avisos.append(
                 f"posição {pos} fora por escolha da família: não entrou"
             )
             continue
         por_pos_bruto[pos] = p
-        validas.append(p)
 
     # Se a canônica de um grupo saiu por 'fora', promove o primeiro membro
     # visível (ou limpa mesmo_que)
     nova_canon = {}
-    for p in validas:
-        raiz_g = raiz_grupo[p["pos"]]
+    for pos, p in por_pos_bruto.items():
+        raiz_g = raiz_grupo[pos]
         if p.get("mesmo_que") and p["mesmo_que"] not in por_pos_bruto:
             if raiz_g not in nova_canon:
-                nova_canon[raiz_g] = p["pos"]
+                nova_canon[raiz_g] = pos
                 p.pop("mesmo_que", None)
             else:
                 p["mesmo_que"] = nova_canon[raiz_g]
@@ -802,14 +809,14 @@ def monta(
         else:
             nomes_mortos.add(str(x["nome"]))
             nomes_mortos.update(str(n) for n in lista(x.get("outros_nomes")))
-        for y in x.get("filhos") or []:
+        for y in _registros(x.get("filhos")):
             anota(y)
-        for y in x.get("irmaos") or []:
+        for y in _registros(x.get("irmaos")):
             anota(y)
 
     def dos_lados(p: Ficha, campos: Iterable[str]) -> None:
         """Filtra os parentes da ficha conforme as regras de privacidade."""
-        pos, tratados = p["pos"], []
+        pos, tratados = _posicao(p), []
         for k in campos:
             ok = [
                 x
@@ -822,8 +829,9 @@ def monta(
                     f"{len(lista(p.get(k))) - len(ok)} sem "
                     "nome, pulado"
                 )
-            p[k] = [parente(x, ger(pos), ano_atual, tratados) for x in ok]
-            for x in p[k]:
+            parentes = [parente(x, ger(pos), ano_atual, tratados) for x in ok]
+            p[k] = parentes
+            for x in parentes:
                 if k != "irmaos_e_filhos" and x.get("nivel") not in NIVEIS:
                     if x.get("nivel"):
                         avisos.append(
@@ -843,8 +851,7 @@ def monta(
             )
 
     motivo_avisado = set()
-    for p in validas:
-        pos = p["pos"]
+    for pos, p in por_pos_bruto.items():
         vistos.add(pos)
         raiz_g = raiz_grupo[pos]
         canon = por_pos_todos[raiz_g]
@@ -853,7 +860,7 @@ def monta(
                 if not p.get(k) and canon.get(k):
                     p[k] = canon[k]
             if not p.get("outros_nomes") and canon.get("outros_nomes"):
-                p["outros_nomes"] = list(canon["outros_nomes"])
+                p["outros_nomes"] = list(lista(canon["outros_nomes"]))
         motivo = motivo_por_grupo.get(raiz_g)
         if motivo is not None and raiz_g not in motivo_avisado:
             motivo_avisado.add(raiz_g)
@@ -1028,17 +1035,19 @@ def monta(
     # lugares
     lugares, ls = [], set()
 
-    def coordenada(v: object) -> bool:
-        return isinstance(v, (int, float)) and not isinstance(v, bool)
+    def coordenada(v: object, limite: int) -> bool:
+        return (
+            isinstance(v, (int, float))
+            and not isinstance(v, bool)
+            and abs(v) <= limite
+        )
 
     for lugar in fichas(bl, "lugares", "lugares.json", avisos):
         if (
             lugar.get("slug")
             and lugar.get("nome")
-            and coordenada(lugar.get("lat"))
-            and coordenada(lugar.get("lon"))
-            and abs(lugar["lat"]) <= 85
-            and abs(lugar["lon"]) <= 180
+            and coordenada(lugar.get("lat"), 85)
+            and coordenada(lugar.get("lon"), 180)
             and lugar["slug"] not in ls
         ):
             ls.add(lugar["slug"])
@@ -1054,10 +1063,11 @@ def monta(
     historias = []
     for historia in fichas(bh, "historias", "historias.json", avisos):
         h = historia
+        blocos = h.get("blocos")
         if (
             not h.get("slug")
             or not h.get("titulo")
-            or not isinstance(h.get("blocos"), list)
+            or not isinstance(blocos, list)
             or any(x["slug"] == h["slug"] for x in historias)
         ):
             avisos.append(
@@ -1068,19 +1078,19 @@ def monta(
         h = {"resumo": "", "lugar": "", **h, "anos": str(h.get("anos") or "?")}
         certos = [
             b
-            for b in h["blocos"]
+            for b in blocos
             if isinstance(b, dict)
             and b.get("t") in BLOCOS
             and (not BLOCOS[b["t"]] or b.get(BLOCOS[b["t"]]))
         ]
-        if len(certos) < len(h["blocos"]):
+        if len(certos) < len(blocos):
             avisos.append(
                 f"história {h['slug']}: blocos pulados, de "
                 "tipo desconhecido ou vazios: "
-                f"{len(h['blocos']) - len(certos)}"
+                f"{len(blocos) - len(certos)}"
             )
         h["blocos"] = certos
-        for b in h["blocos"]:
+        for b in certos:
             if b["t"] == "cap":
                 b["data"], b["tit"] = (
                     str(b.get("data") or ""),
@@ -1133,8 +1143,8 @@ def monta(
     for p in pessoas:
         citados = list((p.get("passo") or {}).get("docs") or [])
         lug = [(p.get(k) or {}).get("lugar") for k in ("nasc", "morte")]
-        for f in p.get("fatos") or []:
-            citados += f["docs"]
+        for f in _registros(p.get("fatos")):
+            citados.extend(lista(f["docs"]))
             lug.append(f.get("lugar"))
         avisos += [
             f"{p['pos']}: documento citado não existe: {s}"
@@ -1158,7 +1168,9 @@ def monta(
 
     # nomes dos ramos: os que a família escolheu, ou os sobrenomes
     nome_de = {p["pos"]: p["nome"] for p in pessoas}
-    escolhidos = bf["ramos"] if isinstance(bf.get("ramos"), dict) else {}
+    escolhidos = bf.get("ramos")
+    if not isinstance(escolhidos, dict):
+        escolhidos = {}
     ramos = {}
     for r, de in DE.items():
         e = escolhidos.get(str(r))
@@ -1176,10 +1188,10 @@ def monta(
             and list(ramos.values()).count(nome_ramo) > 1
         ):
             ramos[r] = f"{nome_ramo} ({DE[r]})"
-    curtos = (
-        bf["nomes_curtos"] if isinstance(bf.get("nomes_curtos"), dict) else {}
-    )
-    familia = {
+    curtos = bf.get("nomes_curtos")
+    if not isinstance(curtos, dict):
+        curtos = {}
+    familia: Ficha = {
         "titulo": str(bf.get("titulo") or "Nossa família"),
         "ramos": {r: {"nome": n} for r, n in ramos.items()},
         "fora": sorted(fora),
@@ -1380,9 +1392,9 @@ def tira_vivos(
 ) -> tuple[list[Ficha], list[Ficha], list[Ficha], Fotos]:
     """Oculta nomes de vivos e fotos de documentos que os mencionam."""
 
-    def parentes(lista_parentes: list[Ficha]) -> list[Ficha]:
+    def parentes(lista_parentes: object) -> list[Ficha]:
         r = []
-        for x in lista_parentes:
+        for x in _registros(lista_parentes):
             y = {
                 k: v
                 if k in ("nome", "outros_nomes", "filhos", "irmaos", "par")
@@ -1429,7 +1441,9 @@ def tira_vivos(
                 q[k] = parentes(p[k])
         novas.append(q)
 
-    ficam, troca, imagens = [], {}, {}
+    ficam: list[Ficha] = []
+    troca: dict[object, str] = {}
+    imagens: Fotos = {}
     for d in docs:
         if d["_nasc"] or (d["_vivo"] and not d["papeis"]):
             avisos.append(
@@ -1451,21 +1465,22 @@ def tira_vivos(
                     "não entrou nesta versão"
                 )
             n["foto"] = n["link"] = None
-        elif d.get("foto"):
+        elif isinstance((foto := d.get("foto")), str) and foto:
             n["foto"] = f"foto-{len(ficam) + 1}"
-            imagens[n["foto"]] = arqs[d["foto"]]
+            imagens[n["foto"]] = arqs[foto]
         troca[d["slug"]] = n["slug"]
         ficam.append(n)
 
-    def segue(chaves: Iterable[str]) -> list[str]:
+    def segue(chaves: Iterable[object]) -> list[str]:
         return [troca[k] for k in chaves if k in troca]
 
     for p in novas:
-        for x in p.get("fatos") or []:
-            x["docs"] = segue(x["docs"])
-        if p.get("passo"):
-            p["passo"]["docs"] = segue(p["passo"]["docs"])
-        for x in p.get("pares") or []:
+        for x in _registros(p.get("fatos")):
+            x["docs"] = segue(lista(x["docs"]))
+        passo = p.get("passo")
+        if isinstance(passo, dict) and passo:
+            passo["docs"] = segue(lista(passo["docs"]))
+        for x in _registros(p.get("pares")):
             if x.get("docs"):
                 x["docs"] = segue(lista(x["docs"]))
 
@@ -1496,7 +1511,7 @@ def tira_vivos(
     for h, i in contos:
         h["slug"] = f"historia-{i}"
     for p in novas:
-        for x in p.get("pares") or []:
+        for x in _registros(p.get("pares")):
             if x.get("hist"):
                 x["hist"] = [
                     renome[k] for k in lista(x["hist"]) if k in renome

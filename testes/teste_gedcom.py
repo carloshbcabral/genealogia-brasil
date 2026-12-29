@@ -11,10 +11,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
+import gedcom
+import nomes
+
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RAIZ / "ferramentas"))
-import gedcom  # noqa: E402
-import nomes  # noqa: E402
 
 EXEMPLO = RAIZ / "exemplo" / "arvore" / "dados"
 HOJE = 2026

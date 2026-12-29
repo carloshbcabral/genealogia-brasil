@@ -30,12 +30,11 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import TypedDict
 
-AQUI = Path(__file__).resolve().parent
-sys.path.insert(0, str(AQUI))
-sys.path.insert(0, str(AQUI / "arvore"))
-import monta  # noqa: E402
-import nomes  # noqa: E402
-import tabela_csv  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "arvore"))
+import monta
+import nomes
+import tabela_csv
 
 MESES_GED = {
     "JAN": 1,

@@ -8,14 +8,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
+import buscar_texto
+import confere
+import grafias
+import indice_apeb
+import matricula
+import processo
+
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RAIZ / "ferramentas"))
-import buscar_texto  # noqa: E402
-import confere  # noqa: E402
-import grafias  # noqa: E402
-import indice_apeb  # noqa: E402
-import matricula  # noqa: E402
-import processo  # noqa: E402
 
 
 class Grafias(unittest.TestCase):
@@ -164,9 +165,15 @@ class Busca(unittest.TestCase):
             if com_grafias
             else re.escape(buscar_texto.limpar(nome))
         )
-        return buscar_texto.procurar(
+        resultados = buscar_texto.procurar(
             texto, {nome: re.compile(r"(?<!\w)" + p + r"(?!\w)")}
         )[nome]
+        verificados: list[tuple[int, str]] = []
+        for pagina, trecho in resultados:
+            if not isinstance(pagina, int) or not isinstance(trecho, str):
+                self.fail("A busca deve retornar o número da página e o texto")
+            verificados.append((pagina, trecho))
+        return verificados
 
     def test_acento_pagina_e_quebra(self) -> None:
         texto = (

@@ -26,11 +26,10 @@ from collections import Counter
 from pathlib import Path
 from typing import TypedDict
 
-AQUI = Path(__file__).resolve().parent
-sys.path.insert(0, str(AQUI))
-sys.path.insert(0, str(AQUI / "arvore"))
-import monta  # noqa: E402
-import nomes  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "arvore"))
+import monta
+import nomes
 
 # Documento que o passo cita e que foi lido só em resumo ou índice (campo
 # "lido" da ficha do documento).
@@ -151,11 +150,11 @@ def auditar(pasta_dados: str | Path, hoje: int | None = None) -> Relatorio:
         ):
             pessoas[pos] = p
     docs = {
-        d["slug"]: d
+        slug: d
         for d in monta.fichas(
             bd, "documentos", "documentos.json", avisos_leitura
         )
-        if d.get("slug")
+        if isinstance(slug := d.get("slug"), str) and slug
     }
 
     erros: list[str] = []
@@ -478,15 +477,20 @@ def auditar(pasta_dados: str | Path, hoje: int | None = None) -> Relatorio:
         passo = p.get("passo")
         if not isinstance(passo, dict):
             continue
-        citados = [docs[s] for s in passo.get("docs", []) if s in docs]
+        citados = [
+            s
+            for s in passo.get("docs", [])
+            if isinstance(s, str) and s in docs
+        ]
         if citados and all(
-            str(d.get("lido") or "").lower() in LIDO_FRACO for d in citados
+            str(docs[s].get("lido") or "").lower() in LIDO_FRACO
+            for s in citados
         ):
             avisos.append(
                 f"pos {pos} ({p.get('nome', '?')}): nível "
                 f"{p['nivel']}, mas o passo se apoia só em "
                 "documento lido de resumo ou índice "
-                f"({', '.join(d['slug'] for d in citados)}); leia "
+                f"({', '.join(citados)}); leia "
                 "na imagem ou rebaixe para provável"
             )
 

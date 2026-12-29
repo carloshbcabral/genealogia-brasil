@@ -4,9 +4,10 @@ import sys
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
+import confere
+
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RAIZ / "ferramentas"))
-import confere  # noqa: E402
 
 
 def tipos(texto: str, nome: str = "fontes/teste.md") -> list[str]:
