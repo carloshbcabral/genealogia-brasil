@@ -54,6 +54,7 @@ TROCAS = [
     (r"b", ["b", "v"]),
     (r"h", ["h", ""]),
 ]
+PADROES = tuple((re.compile(padrao), trocas) for padrao, trocas in TROCAS)
 VOGAIS = tuple("aeiouy")  # antes delas o escrivão às vezes põe um H que não existe
 
 
@@ -72,8 +73,8 @@ def pedacos(nome):
     """Quebra o nome em pedaços: [(o que está escrito, [trocas])]."""
     nome, i, saida = limpo(nome), 0, []
     while i < len(nome):
-        for padrao, trocas in TROCAS:
-            m = re.compile(padrao).match(nome, i)
+        for padrao, trocas in PADROES:
+            m = padrao.match(nome, i)
             if m and m.group():
                 atual = "c" if m.group() == "ç" else m.group()
                 # letra dobrada no começo do nome quase não existe; H que cai (troca vazia) existe
