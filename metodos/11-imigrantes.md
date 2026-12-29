@@ -657,6 +657,18 @@ Entre 1795 e 1918 a Polônia não existia como país independente: seu territór
 
 Escrito por [brunomartinsmv](https://github.com/brunomartinsmv), no [PR 27](https://github.com/jotage0410/genealogia-brasil/pull/27). Em 27/12/2026 ele viu quais endereços abrem. **Ninguém fez ainda uma busca com nome aqui.** Se você fizer, conte o que deu.
 
+### Ucrânia: da referência do arquivo de Kyiv ao filme do FamilySearch
+
+Se a certidão brasileira aponta uma vila na Ucrânia, procure o livro pelo lugar e pelo ano. Quando já tiver a referência do arquivo, dá para procurar o número do filme sem saber como o nome foi escrito.
+
+1. Na [lista de arquivos](https://searcharchives.net.ua/archives/), abra *Детальніше* (detalhes) da instituição que guarda o livro. Use *Загальний пошук* (busca geral) antes de restringir a *Пошук в оцифрованих справах* (só documentos digitalizados). Anote o arquivo, o fundo, o inventário e a unidade.
+2. **Só para o arquivo histórico central de Kyiv (ЦДІАК)**, abra a [tabela do projeto com o FamilySearch](https://cdiak.archives.gov.ua/fs.php). Preencha *Фонд* (fundo), *Опис* (inventário) e *Справа* (unidade). Clique em *Знайти* (buscar).
+3. Confira as três colunas, inclusive as letras no fim do número. Clique no DGS (número do grupo de imagens) da linha certa. Confira a capa do livro, a paróquia e os anos. A coluna *Дата* é do projeto.
+
+**Exemplo inventado.** Para procurar o batismo de Rita Curió, a família anotou a unidade 1а. Copiar só o 1 pode levar a outro livro. Confira a letra cirílica na referência.
+
+**Controle em 29/12/2026.** A [consulta por 1 / 1 / 1](https://cdiak.archives.gov.ua/project_data/search.php?fond_search=1&opys_search=1&sprava_search=1) trouxe oito linhas. A unidade 1 remete ao DGS 116922006 e a 1а ao 116917715. A consulta à tabela foi gratuita, sem login nem código. O acesso às imagens não foi testado. A ausência na tabela não exclui a existência do livro no arquivo.
+
 ### Hungria: aldeias alemãs do Bakony, em Veszprém
 Serve quando o papel do Brasil diz só "natural da Hungria" e você já tem uma pista da aldeia.
 
