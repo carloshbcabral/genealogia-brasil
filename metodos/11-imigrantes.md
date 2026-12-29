@@ -647,6 +647,18 @@ Exemplo inventado. Rita Curió procura o casamento dos bisavós. A lista remete 
 
 **Controle em 27/12/2026.** Para Nowy Secymin, os planos citavam nascimentos a partir de 1868, mas a relação de registros indexados indicava 1857 a 1920. Confira o ano desejado mesmo dentro do intervalo. Na GenBaza, abrimos grátis e sem login o índice de 1864 em polonês e atos de 1874 em russo. Se atingir o limite diário de imagens para visitantes, anote onde parou e volte outro dia. Isso não indica uma lacuna no livro. Respeite as [regras de consulta](https://genbaza.pl/en/regulamin). Dica de [carloshbcabral](https://github.com/carloshbcabral), no [PR 36](https://github.com/jotage0410/genealogia-brasil/pull/36).
 
+### Polônia: quando a paróquia desaparece do índice de casamentos
+
+O [Poznan Project](https://poznan-project.psnc.pl/) reúne casamentos da Grande Polônia histórica de 1800 a 1899. Se o índice termina logo antes do casamento procurado, veja se outra paróquia passou a atender a vila.
+
+1. Abra [Zawartość](https://poznan-project.psnc.pl/page.php?page=content) (conteúdo) e escolha o *powiat* (distrito) de 1890. Em *Typ*, K indica registro católico, E evangélico e S civil.
+2. Compare *Zakres lat* (anos cobertos) com *Inne* (observações). Se houver incorporação, procure a paróquia sucessora. Confira se cidade e aldeias têm listas separadas.
+3. Volte a *Wyszukiwanie rozszerzone* (busca avançada). Em *Dane obojga małżonków*, procure pelos prenomes dos dois noivos se o sobrenome mudou no Brasil. Em *Rozwiń*, ajuste *Zakres czasowy* (período) e *Rodzaj akt* (tipo de registro). Clique em *Wyszukaj*.
+
+**Exemplo inventado.** Bento Jatobá e Rita Curió teriam casado em 1834 na região de Gniezno. A lista de São Pedro termina em 1833. A observação remete à Santíssima Trindade. Se moravam numa aldeia, confira também a lista marcada com V.
+
+**Controle em 29/12/2026.** Na [tabela de Gniezno](https://poznan-project.psnc.pl/page.php?page=content_gniezno), *św. Piotra* tem 379 entradas de 1808 a 1833. A indicação *Komplet* vale para esse intervalo. Veja *św. Trójcy* depois da incorporação. Tabela e formulário consultados gratuitamente, sem login nem código. Não foi feita busca nominal.
+
 ### Polônia e Ucrânia: que império era
 Entre 1795 e 1918 a Polônia não existia como país independente: seu território estava dividido entre os impérios **Austro-Húngaro (Galícia)**, **Russo** e **Prussiano**. Por isso, imigrantes poloneses e ucranianos que entraram no Paraná, em Santa Catarina e no Rio Grande do Sul frequentemente aparecem nas listas de navio e certidões como **"austríacos"**, **"russos"** ou **"alemães"**.
 
