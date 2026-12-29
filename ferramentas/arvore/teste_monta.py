@@ -3,12 +3,21 @@
 
   python3 teste_monta.py
 """
-import contextlib, io, json, pathlib, re, shutil, sys, tempfile, unittest
+import contextlib
+import io
+import json
+import pathlib
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
 
 AQUI = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 sys.dont_write_bytecode = True
-import monta  # noqa: E402
+import monta  # noqa: E402 - depende do caminho local definido acima
 
 EXEMPLO = AQUI.parent.parent / 'exemplo' / 'arvore' / 'dados'
 EXEMPLO_FOTOS = AQUI.parent.parent / 'exemplo' / 'arvore' / 'fotos'
@@ -17,7 +26,10 @@ PNG = b'\x89PNG\r\n\x1a\n' + b'\0' * 40
 
 
 def dados_de(pagina):
-    return json.loads(re.search(r'<script type="application/json" id="dados">(.*?)</script>', pagina, re.S)[1])
+    dados = re.search(r'<script type="application/json" id="dados">(.*?)</script>', pagina, re.DOTALL)
+    if not dados:
+        raise AssertionError('Faltam os dados da árvore no HTML')
+    return json.loads(dados[1])
 
 
 class Base(unittest.TestCase):
@@ -272,9 +284,21 @@ class SemNomes(Base):
             self.assertEqual(self.troca(antes), depois)
 
     def test_primeiro_nome_repetido_na_familia(self):
-        e = dict(vivos={'Renato Jequitibá': 'M'}, mortos=('Renato Curió',))
+        e = {'vivos': {'Renato Jequitibá': 'M'}, 'mortos': ('Renato Curió',)}
         self.assertEqual(self.troca('Renato Curió e Renato Jequitibá.', **e), 'Renato Curió e uma pessoa viva.')
         self.assertEqual(self.troca('Renato era ferreiro.', **e), 'Renato era ferreiro.')
+
+    def test_recalcula_posicoes_depois_de_ocultar_nome(self):
+        esc = monta.Esconde({'Clara Sabiá': 'F', 'Rita': 'F'}, {'Rita Curió'})
+        self.assertEqual(esc.texto('Clara Sabiá viu Rita Curió e Rita.'), 'Pessoa viva viu Rita Curió e uma pessoa viva.')
+        self.assertEqual(esc.trocas, 2)
+        self.assertEqual(esc.texto('Rita Curió'), 'Rita Curió')
+        self.assertEqual(esc.trocas, 2)
+    def test_conferencia_final_com_acento_espaco_e_prenome(self):
+        esc = monta.Esconde({'Clara Sabiá': 'F'}, {'Rita Curió'})
+        self.assertEqual(esc.restos('CLARA   SABIA', False), ['Clara Sabiá'])
+        self.assertEqual(esc.restos('CLARA', True), ['Clara'])
+        self.assertEqual(esc.restos('Santa Clara e Rita Curió', True), [])
 
     def test_foto_de_papel_com_vivo_nao_entra(self):
         for n in ('a.png', 'b.png'):
@@ -336,10 +360,8 @@ class DadosRuins(Base):
     def test_sem_sips_avisa_e_segue(self):
         (self.fotos / 'a.png').write_bytes(PNG)
         self.grava(pessoas={'pessoas': [{'pos': 1, 'nome': 'Clara Sabiá', 'vivo': True}]}, documentos={'documentos': [{'slug': 'a', 'titulo': 'A', 'foto': 'a.png'}]})
-        guarda = monta.TETO, monta.shutil.which
-        self.addCleanup(lambda: (setattr(monta, 'TETO', guarda[0]), setattr(monta.shutil, 'which', guarda[1])))
-        monta.TETO, monta.shutil.which = 1000, lambda _: None
-        _, d, avisos, _ = self.monta()
+        with patch.object(monta, 'TETO', 1000), patch.object(monta.shutil, 'which', return_value=None):
+            _, d, avisos, _ = self.monta()
         self.assertEqual(len(d['fotos']), 1)
         self.assertTrue(any('sips' in a for a in avisos))
 
@@ -454,30 +476,32 @@ class DadosRuins(Base):
         self.assertTrue(any('12: está acima de um ponteiro mesmo_que (posição 6)' in a for a in avisos))
 
     def test_redimensionador_escolhe_fallback_e_ignora_convert_no_windows(self):
-        guarda = monta.shutil.which, monta.sys.platform
-        self.addCleanup(lambda: (setattr(monta.shutil, 'which', guarda[0]), setattr(monta.sys, 'platform', guarda[1])))
-        monta.sys.platform = 'linux'
-        monta.shutil.which = lambda nome: '/usr/bin/magick' if nome == 'magick' else None
-        self.assertEqual(monta.redimensionador(), 'magick')
-        monta.shutil.which = lambda nome: '/usr/bin/ffmpeg' if nome == 'ffmpeg' else None
-        self.assertEqual(monta.redimensionador(), 'ffmpeg')
-        monta.shutil.which = lambda _: None
-        self.assertIsNone(monta.redimensionador())
-        # No Windows, System32\convert.exe é outro programa: pula convert e cai em ffmpeg
-        monta.sys.platform = 'win32'
-        monta.shutil.which = lambda nome: f'C:\\{nome}.exe' if nome in ('convert', 'ffmpeg') else None
-        self.assertEqual(monta.redimensionador(), 'ffmpeg')
+        # No Windows, System32\convert.exe é outro programa.
+        for plataforma, programas, esperado in (
+            ('linux', ('magick',), 'magick'),
+            ('linux', ('ffmpeg',), 'ffmpeg'),
+            ('linux', (), None),
+            ('win32', ('convert', 'ffmpeg'), 'ffmpeg'),
+        ):
+            caminhos = {nome: f'/bin/{nome}' for nome in programas}
+            with (
+                self.subTest(plataforma=plataforma, programas=programas),
+                patch.object(monta.sys, 'platform', plataforma),
+                patch.object(monta.shutil, 'which', caminhos.get),
+            ):
+                self.assertEqual(monta.redimensionador(), esperado)
 
     def test_nao_avisa_fotos_encolhidas_quando_tamanho_nao_diminuiu(self):
         (self.fotos / 'a.png').write_bytes(PNG)
         self.grava(pessoas={'pessoas': [{'pos': 1, 'nome': 'Clara Sabiá', 'vivo': True}]},
                    documentos={'documentos': [{'slug': 'a', 'titulo': 'A', 'foto': 'a.png'}]})
-        guarda = monta.TETO, monta.redimensionador, monta.embute
-        self.addCleanup(lambda: (setattr(monta, 'TETO', guarda[0]), setattr(monta, 'redimensionador', guarda[1]), setattr(monta, 'embute', guarda[2])))
-        monta.TETO = 1000
-        monta.redimensionador = lambda: 'ffmpeg'
-        monta.embute = lambda arqs, lado=None, q=None, prog=None: {'a.png': 'data:image/png;base64,' + 'A' * 400}
-        _, _, avisos, _ = self.monta()
+        imagens = {'a.png': 'data:image/png;base64,' + 'A' * 400}
+        with (
+            patch.object(monta, 'TETO', 1000),
+            patch.object(monta, 'redimensionador', return_value='ffmpeg'),
+            patch.object(monta, 'embute', return_value=imagens),
+        ):
+            _, _, avisos, _ = self.monta()
         self.assertFalse(any('fotos encolhidas' in a for a in avisos))
         self.assertTrue(any('não conseguiu diminuir' in a for a in avisos))
 

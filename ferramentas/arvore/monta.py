@@ -10,7 +10,19 @@ saida = arvore.html, também ao lado da pasta dos dados. Com --sem-vivos, a saí
 Não altera os dados. O que vier fora do formato é pulado e avisado na tela.
 De quem está vivo, só o nome e o sexo entram na página. Com --sem-vivos, nem o nome.
 """
-import argparse, base64, datetime, html, json, pathlib, re, shutil, subprocess, sys, tempfile, unicodedata
+import argparse
+import base64
+import datetime
+import html
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unicodedata
+from typing import ClassVar
 
 AQUI = pathlib.Path(__file__).resolve().parent
 TETO = 15 * 1024 * 1024  # tamanho máximo do arquivo, antes de encolher as fotos
@@ -19,12 +31,12 @@ DESCENDENTES = ('conjuge', 'filhos')  # só a pessoa da posição 1 tem
 NIVEIS = {'provado', 'certo', 'provavel', 'familia', 'pista'}
 DE = {4: 'avô, pai do pai', 5: 'avó, mãe do pai', 6: 'avô, pai da mãe', 7: 'avó, mãe da mãe'}
 ESCONDIDO = 'Pessoa viva'
-MORTE = re.compile(r'\bmorr|\bfalec|\bóbito|\bfoi enterrad|\bfoi sepultad|†', re.I)
-NASCEU = re.compile(r'(?:[oa] )?(?:registrad|batizad|nascid|recém|beb[êé]|criança)', re.I)  # papel de quem o registro é
-SEM_NOTICIA = re.compile(r'não (?:se sabe|sabemos|há notícia)|sem notícia|se (?:já )?morreu|não (?:morreu|faleceu)', re.I)
+MORTE = re.compile(r'\bmorr|\bfalec|\bóbito|\bfoi enterrad|\bfoi sepultad|†', re.IGNORECASE)
+NASCEU = re.compile(r'(?:[oa] )?(?:registrad|batizad|nascid|recém|beb[êé]|criança)', re.IGNORECASE)  # papel de quem o registro é
+SEM_NOTICIA = re.compile(r'não (?:se sabe|sabemos|há notícia)|sem notícia|se (?:já )?morreu|não (?:morreu|faleceu)', re.IGNORECASE)
 _COMECO = r'\W*(?:(?:nasceu|nascid[oa]|batizad[oa]|registrad[oa])\s+)?'
-SEM_LIMITE = re.compile(_COMECO + r'(?:depois de|após|a partir de)\b', re.I)  # nascimento sem ano máximo
-ENTRE = re.compile(_COMECO + r'entre\b.*?(?<!\d)(\d{4})(?!\d).*?(?<!\d)(\d{4})(?!\d)', re.I)
+SEM_LIMITE = re.compile(_COMECO + r'(?:depois de|após|a partir de)\b', re.IGNORECASE)  # nascimento sem ano máximo
+ENTRE = re.compile(_COMECO + r'entre\b.*?(?<!\d)(\d{4})(?!\d).*?(?<!\d)(\d{4})(?!\d)', re.IGNORECASE)
 BLOCOS = {'cap': '', 'p': 'x', 'cita': 'x', 'saiba': 'x', 'papel': 'docs', 'candidatos': 'l', 'linha': 'l', 'conta': 'l'}  # tipo de bloco da história: o campo que não pode faltar
 LIGACAO = {'da', 'de', 'do', 'das', 'dos', 'e', 'di', 'della', 'del', 'von', 'van'}
 
@@ -74,14 +86,16 @@ def ger(pos):
     return pos.bit_length()
 
 
-def dobra(s):
+def dobra(s: str) -> str:
     """Tira os acentos sem mudar o número de letras, para achar a mesma palavra escrita de outro jeito."""
+    if s.isascii():
+        return s
     return ''.join(unicodedata.normalize('NFD', c)[0] for c in s)
 
 
 def sobrenome(nome):
     p = [w for w in str(nome or '').split()[1:] if w.lower() not in LIGACAO]
-    while len(p) > 1 and re.fullmatch(r'filho|neto|j[úu]nior|sobrinho|segundo', p[-1], re.I):
+    while len(p) > 1 and re.fullmatch(r'filho|neto|j[úu]nior|sobrinho|segundo', p[-1], re.IGNORECASE):
         p.pop()
     return p[-1] if p else ''
 
@@ -125,7 +139,7 @@ def fichas(d, chave, nome, avisos):
 def tem_morte(texto):
     """O texto diz que a pessoa morreu? Vale data, "já falecida", "1901 a 1980"."""
     t = str(texto or '')
-    faixas = re.sub(r'\bcitad[oa]s?\b[^,;.]*', '', t, flags=re.I)  # "citada de 1950 a 1960" não é nascimento e morte
+    faixas = re.sub(r'\bcitad[oa]s?\b[^,;.]*', '', t, flags=re.IGNORECASE)  # "citada de 1950 a 1960" não é nascimento e morte
     return not SEM_NOTICIA.search(t) and bool(MORTE.search(t) or re.search(r'\d{4}\s*(?:a|até|-|\u2013)\s*\d{4}', faixas))
 
 
@@ -158,7 +172,7 @@ def parece_viva_grupo(membros, docs, hoje):
     for d in docs:
         for x in lista(d.get('papeis')):
             if isinstance(x, dict) and x.get('pos') in posicoes:
-                if re.search('óbito', str(d.get('tipo'))) and re.match(r'(?:[oa] )?falecid', str(x.get('papel') or ''), re.I) or re.search(r'já falecid', str(x.get('papel') or ''), re.I):
+                if re.search('óbito', str(d.get('tipo'))) and re.match(r'(?:[oa] )?falecid', str(x.get('papel') or ''), re.IGNORECASE) or re.search(r'já falecid', str(x.get('papel') or ''), re.IGNORECASE):
                     return None
                 anos.append(ano_de(d.get('ano')))
     if nascs:
@@ -199,7 +213,7 @@ class Esconde:
 
     ANTES, DEPOIS = r'(?<![^\W\d_])', r'(?![^\W\d_])'
     SANTO = ''.join(f'(?<!{x} )' for x in ('Sao', 'Santa', 'Santo', 'S.', 'Sta.', 'Senhora', 'SAO', 'SANTA', 'SANTO', 'SENHORA')).replace('.', r'\.')  # "Santa Clara" não é a Clara da família
-    ARTIGO = {'': '', 'a': '', 'o': '', 'da': 'de ', 'do': 'de ', 'na': 'em ', 'no': 'em ', 'pela': 'por ', 'pelo': 'por ', 'ao': 'a ', 'à': 'a '}
+    ARTIGO: ClassVar[dict] = {'': '', 'a': '', 'o': '', 'da': 'de ', 'do': 'de ', 'na': 'em ', 'no': 'em ', 'pela': 'por ', 'pelo': 'por ', 'ao': 'a ', 'à': 'a '}
 
     def __init__(self, vivos, mortos, lugares=()):
         self.vivos = {v: s for v, s in vivos.items() if v and v != ESCONDIDO}  # nome: sexo
@@ -207,7 +221,7 @@ class Esconde:
         self.trocas = 0
         partes = lambda n: [w for w in re.split(r'[\s.]+', dobra(n)) if w]
         fortes = lambda n: [w for w in partes(n)[1:] if w.lower() not in LIGACAO and len(w) > 1]
-        primeiros = {partes(m)[0].lower() for m in self.mortos if partes(m)}
+        primeiros = {p[0].lower() for p in map(partes, self.mortos) if p}
         primeiros |= {dobra(n).lower() for n in lugares if ' ' not in n}  # uma cidade pode ter nome de gente
         todos = sorted({re.escape(w) for v in self.vivos for w in fortes(v)}, key=len, reverse=True)
         self.regras, self.sos, self.ambiguos = [], set(), set()
@@ -215,7 +229,7 @@ class Esconde:
             p = partes(v)
             if not p:
                 continue
-            self.regras.append((re.compile(self.ANTES + r'[\W_]+'.join(map(re.escape, p)) + self.DEPOIS, re.I), self.vivos[v]))
+            self.regras.append((re.compile(self.ANTES + r'[\W_]+'.join(map(re.escape, p)) + self.DEPOIS, re.IGNORECASE), self.vivos[v]))
             so = p[0].lower() not in primeiros
             resto = todos if so else [re.escape(w) for w in fortes(v)]
             (self.sos if so else self.ambiguos).add(p[0])
@@ -225,17 +239,23 @@ class Esconde:
                 self.regras.append((re.compile(self.ANTES + self.SANTO + nome + (liga + ('*' if so else '+') if liga else '') + self.DEPOIS), self.vivos[v]))
         fixos = {m for n in self.mortos for m in (n, ' '.join(n.split()[:2]))} | {n for n in lugares if ' ' in n}
         fixos = sorted((r'\s+'.join(map(re.escape, dobra(m).split())) for m in fixos), key=len, reverse=True)
-        self.fixos = re.compile(self.ANTES + '(?:' + '|'.join(fixos) + ')' + self.DEPOIS, re.I) if fixos else None
+        self.fixos = re.compile(self.ANTES + '(?:' + '|'.join(fixos) + ')' + self.DEPOIS, re.IGNORECASE) if fixos else None
 
-    def texto(self, s):
+    def texto(self, s: str) -> str:
+        if not s or not self.regras:
+            return s
+        d = dobra(s)
+        # Os intervalos protegidos só mudam quando há uma troca no texto.
+        fixos = None
         for r, sexo in self.regras:
-            d, sai, fim = dobra(s), [], 0
-            fixos = [m.span() for m in self.fixos.finditer(d)] if self.fixos else []
+            sai, fim = [], 0
             for m in r.finditer(d):
+                if fixos is None:
+                    fixos = [f.span() for f in self.fixos.finditer(d)] if self.fixos else []
                 a, b = m.span()
                 if any(x <= a and y >= b and y - x > b - a for x, y in fixos):
                     continue
-                art = re.search(r'(?<![^\W_])([oa]|[dn][oa]|pel[oa]|ao|à) $', s[:a], re.I)
+                art = re.search(r'(?<![^\W_])([oa]|[dn][oa]|pel[oa]|ao|à) $', s[:a], re.IGNORECASE)
                 i = art.start(1) if art else a
                 comeco = not s[:i].strip() or re.search(r'[.!?:"\u201c]\s*$', s[:i])
                 t = art[1].lower() if art else ''
@@ -245,7 +265,10 @@ class Esconde:
                 sai += [s[fim:i], t]
                 fim = b
                 self.trocas += 1
-            s = ''.join(sai) + s[fim:]
+            if sai:
+                s = ''.join(sai) + s[fim:]
+                d = dobra(s)
+                fixos = None
         return s
 
     def tudo(self, v, menos=()):
@@ -260,9 +283,24 @@ class Esconde:
     def restos(self, texto, tambem_primeiro):
         """Nomes de vivos que ainda aparecem no texto."""
         d, iguais = dobra(texto), {dobra(m).lower() for m in self.mortos}
-        r = [v for v in self.vivos if ' ' in v and dobra(v).lower() not in iguais and any(not self.dentro(d, m.span()) for m in re.finditer(self.ANTES + r'\s+'.join(map(re.escape, dobra(v).split())) + self.DEPOIS, d, re.I))]
+        r = []
+        for v in self.vivos:
+            if ' ' not in v or dobra(v).lower() in iguais:
+                continue
+            partes = dobra(v).split()
+            # Sem o prenome nem vale testar os limites e os espaços do nome completo.
+            if partes and not re.search(re.escape(partes[0]), d, re.IGNORECASE):
+                continue
+            padrao = self.ANTES + r'\s+'.join(map(re.escape, partes)) + self.DEPOIS
+            if any(not self.dentro(d, m.span()) for m in re.finditer(padrao, d, re.IGNORECASE)):
+                r.append(v)
         if tambem_primeiro:
-            r += [n for n in self.sos if any(not self.dentro(d, m.span()) for m in re.finditer(self.ANTES + self.SANTO + f'(?:{re.escape(n)}|{re.escape(n.upper())})' + self.DEPOIS, d))]
+            for n in self.sos:
+                if n not in d and n.upper() not in d:
+                    continue
+                padrao = self.ANTES + self.SANTO + f'(?:{re.escape(n)}|{re.escape(n.upper())})' + self.DEPOIS
+                if any(not self.dentro(d, m.span()) for m in re.finditer(padrao, d)):
+                    r.append(n)
         return r
 
     def dentro(self, d, span):  # faz parte do nome de um falecido?
@@ -472,8 +510,11 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             else:
                 avisos.append(f'{pos}: fato pulado, sem texto')
         p['fatos'] = fatos
-        p['passo'] = p.get('passo') if isinstance(p.get('passo'), dict) else {}
-        p['passo']['docs'] = [str(x) for x in lista(p['passo'].get('docs'))]
+        passo = p.get('passo')
+        if not isinstance(passo, dict):
+            passo = {}
+        passo['docs'] = [str(x) for x in lista(passo.get('docs'))]
+        p['passo'] = passo
         dos_lados(p, ('irmaos', 'pares', 'irmaos_e_filhos') + tuple(k for k in DESCENDENTES if pos == 1 and p.get(k)))
         anota(p)
         pessoas.append(p)
@@ -518,9 +559,11 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
 
     # lugares
     lugares, ls = [], set()
+    def coordenada(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+
     for l in fichas(bl, 'lugares', 'lugares.json', avisos):
-        n = lambda k: isinstance(l.get(k), (int, float)) and not isinstance(l.get(k), bool)
-        if l.get('slug') and l.get('nome') and n('lat') and n('lon') and abs(l['lat']) <= 85 and abs(l['lon']) <= 180 and l['slug'] not in ls:
+        if l.get('slug') and l.get('nome') and coordenada(l.get('lat')) and coordenada(l.get('lon')) and abs(l['lat']) <= 85 and abs(l['lon']) <= 180 and l['slug'] not in ls:
             ls.add(l['slug'])
             lugares.append(l)
         else:
@@ -580,9 +623,9 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         e = escolhidos.get(str(r))
         e = e.get('nome') if isinstance(e, dict) else e
         ramos[r] = str(e) if e else sobrenome(nome_de.get(r)) or sobrenome(nome_de.get(2 * r)) or de[0].upper() + de[1:]
-    for r in ramos:
-        if not escolhidos.get(str(r)) and list(ramos.values()).count(ramos[r]) > 1:
-            ramos[r] = f'{ramos[r]} ({DE[r]})'
+    for r, nome_ramo in ramos.items():
+        if not escolhidos.get(str(r)) and list(ramos.values()).count(nome_ramo) > 1:
+            ramos[r] = f'{nome_ramo} ({DE[r]})'
     curtos = bf.get('nomes_curtos') if isinstance(bf.get('nomes_curtos'), dict) else {}
     familia = {'titulo': str(bf.get('titulo') or 'Nossa família'), 'ramos': {r: {'nome': n} for r, n in ramos.items()}, 'fora': sorted(fora),
                'nomes_curtos': {k: str(v) for k, v in curtos.items() if str(k).isdigit() and int(k) not in vivos},
@@ -615,11 +658,12 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         novos = {d['_era']: d['slug'] for d in docs}
         for x in descartados:
             x['docs'] = [novos[k] for k in lista(x.get('docs')) if k in novos]
-        for n in sorted(esc.ambiguos):
+        if esc.ambiguos:
             t = json.dumps([[{k: v for k, v in p.items() if k not in ('nome', 'outros_nomes')} for p in pessoas], docs, historias, descartados], ensure_ascii=False)
             t = esc.fixos.sub(' ', dobra(t)) if esc.fixos else dobra(t)
-            if re.search(Esconde.ANTES + re.escape(n) + Esconde.DEPOIS, t):
-                avisos.append(f'os textos citam "{n}" sem sobrenome. Há gente viva e falecida com esse primeiro nome: confira quem é')
+            for n in sorted(esc.ambiguos):
+                if re.search(Esconde.ANTES + re.escape(n) + Esconde.DEPOIS, t):
+                    avisos.append(f'os textos citam "{n}" sem sobrenome. Há gente viva e falecida com esse primeiro nome: confira quem é')
     for d in docs:
         d.pop('_vivo', None)
         d.pop('_nasc', None)
@@ -627,7 +671,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
 
     css = '\n'.join(f.read_text('utf-8') for f in [AQUI / 'estilo.css', *sorted((AQUI / 'css').glob('*.css'))])
     js = '\n'.join(f.read_text('utf-8') for f in sorted((AQUI / 'js').glob('*.js')))
-    modelo = (AQUI / 'modelo.html').read_text('utf-8').replace('/*TITULO*/', html.escape(familia['titulo']))
+    modelo = (AQUI / 'modelo.html').read_text('utf-8').replace('/*TITULO*/', html.escape(str(familia['titulo'])))
     pacote = {'familia': familia, 'pessoas': pessoas, 'documentos': docs, 'lugares': lugares, 'historias': historias, 'descartados': descartados}
 
     def junta(imagens):
@@ -640,21 +684,22 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         return h
 
     pagina = junta(embute(arqs))
-    if arqs and len(pagina.encode()) > TETO * .97:
+    tamanho_antes = len(pagina.encode()) if arqs else 0
+    if arqs and tamanho_antes > TETO * .97:
         prog = redimensionador()
         if not prog:
             avisos.append('o arquivo ficou grande. Nenhum programa para encolher fotos foi encontrado (sips no macOS, ImageMagick ou ffmpeg): elas ficaram no tamanho original. Se quiser um arquivo menor, encolha as fotos antes')
         else:
-            tamanho_antes = len(pagina.encode())
             reduziu = False
             for lado, q in ((2000, 72), (1700, 66), (1400, 60), (1200, 55)):
                 tentativa = junta(embute(arqs, lado, q, prog))
-                if len(tentativa.encode()) < tamanho_antes:
+                tamanho = len(tentativa.encode())
+                if tamanho < tamanho_antes:
                     pagina = tentativa
-                    tamanho_antes = len(pagina.encode())
+                    tamanho_antes = tamanho
                     reduziu = True
                     avisos.append(f'passou do tamanho: fotos encolhidas para {lado} pontos ({prog})')
-                if len(pagina.encode()) <= TETO * .97:
+                if tamanho_antes <= TETO * .97:
                     break
             if not reduziu:
                 avisos.append(f'o arquivo ficou grande e {prog} não conseguiu diminuir as fotos; encolha antes se quiser um arquivo menor')
@@ -685,7 +730,8 @@ def tira_vivos(esc, pessoas, docs, historias, arqs, avisos):
     novas = []
     for p in pessoas:
         if p['vivo']:
-            q = {**p, 'nome': ESCONDIDO}
+            q = p.copy()
+            q['nome'] = ESCONDIDO
             for k in ('irmaos', *DESCENDENTES):
                 if p.get(k):
                     q[k] = parentes(p[k])
@@ -767,7 +813,7 @@ def embute(arqs, lado=None, q=None, programa=None):
     with tempfile.TemporaryDirectory() as t:
         for i, (nome, f) in enumerate(sorted(arqs.items())):
             b = f.read_bytes()
-            if lado and prog:
+            if lado and prog and q is not None:
                 s = pathlib.Path(t) / f'{i}.jpg'
                 if prog == 'sips':
                     cmd = ['sips', '-Z', str(lado), '-s', 'format', 'jpeg', '-s', 'formatOptions', str(q), str(f), '--out', str(s)]
@@ -776,7 +822,7 @@ def embute(arqs, lado=None, q=None, programa=None):
                 else:
                     qv = str(max(2, round((100 - q) / 3)))
                     cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-i', str(f), '-vf', f"scale='min({lado},iw)':'min({lado},ih)':force_original_aspect_ratio=decrease", '-q:v', qv, str(s)]
-                r = subprocess.run(cmd, capture_output=True)
+                r = subprocess.run(cmd, capture_output=True, check=False)
                 if r.returncode == 0 and s.is_file() and s.stat().st_size < len(b):
                     b = s.read_bytes()
             out[nome] = f'data:{mime(b)};base64,' + base64.b64encode(b).decode()
@@ -793,8 +839,9 @@ def main(argv=None):
     dados = pathlib.Path(o.dados).resolve()
     fotos = pathlib.Path(o.fotos) if o.fotos else dados.parent / 'fotos'
     saida = pathlib.Path(o.saida) if o.saida else dados.parent / ('arvore-sem-vivos.html' if o.sem_vivos else 'arvore.html')
-    if hasattr(sys.stdout, 'reconfigure'):
-        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    configura = getattr(sys.stdout, 'reconfigure', None)
+    if callable(configura):
+        configura(encoding='utf-8', errors='replace')
     pagina, avisos, n = monta(dados, fotos, o.sem_vivos)
     saida.write_text(pagina, 'utf-8')
     print(f'{saida}  {len(pagina.encode()) / 1048576:.1f} MB. Pessoas: {n["pessoas"]}, documentos: {n["documentos"]}, fotos: {n["fotos"]}, lugares: {n["lugares"]}, histórias: {n["historias"]}.')
