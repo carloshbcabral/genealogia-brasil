@@ -11,10 +11,12 @@ Todo script chama isto antes de começar:
         acentos()
         main()
 """
+
 import sys
 
 
 def acentos():
     for canal in (sys.stdout, sys.stderr):
-        if hasattr(canal, "reconfigure"):
-            canal.reconfigure(encoding="utf-8", errors="replace")
+        reconfigurar = getattr(canal, "reconfigure", None)
+        if callable(reconfigurar):
+            reconfigurar(encoding="utf-8", errors="replace")
