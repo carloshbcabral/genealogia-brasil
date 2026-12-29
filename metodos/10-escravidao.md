@@ -44,6 +44,8 @@ Para quem obteve liberdade antes da emancipação, consulte as [alforrias de 183
 
 **Curaçao.** Para essa ilha, use o [índice dos registros de 1839 a 1863 e dos dois livros de emancipação preservados](https://www.nationaalarchief.nl/onderzoeken/zoekhulpen/curacao-slaven-en-emancipatieregisters-1839-1863). Tente o prenome antigo e o ano. Até o prenome podia mudar.
 
+*Engana:* os livros do Suriname de 1826 a 1830 se perderam, e o nome antigo do lugar, na Guiana, pode não ser o da cidade de hoje. Visto em 29/12/2026: os guias e os anos de cada série, sem buscar nome. Dica de [carloshbcabral](https://github.com/carloshbcabral), no [PR 356](https://github.com/jotage0410/genealogia-brasil/pull/356).
+
 ## Cuidado
 - **Sobrenome do senhor não é parentesco.** Muita gente libertada adotou esse sobrenome. Outras, um nome de devoção: de Jesus, dos Santos, da Conceição.
 - **O sobrenome pode vir inteiro ou pela metade.** Quem saiu da casa dos Jatobá Curió pode ser "Rita Jatobá Curió" num batismo e "Rita Curió" no óbito. Para saber se é a mesma, compare o cônjuge e os compadres. Só o nome não basta: outras pessoas da mesma casa usavam o mesmo sobrenome.
