@@ -1,19 +1,26 @@
 #!/usr/bin/env python3
-"""Junta modelo, css, js, dados e fotos em um arquivo HTML só, que abre sem internet.
-
-Uso:
-  python3 monta.py [pasta_dos_dados] [pasta_das_fotos] [saida] [--sem-vivos]
-
-Se faltar um caminho, vale: dados = ./dados, fotos = ../fotos (ao lado da pasta dos dados),
-saida = arvore.html, também ao lado da pasta dos dados. Com --sem-vivos, a saída padrão é arvore-sem-vivos.html.
-
-Não altera os dados. O que vier fora do formato é pulado e avisado na tela.
-De quem está vivo, só o nome e o sexo entram na página. Com --sem-vivos, nem o nome.
-"""
+(
+    """Junta modelo, css, js, dados e fotos em um arquivo HTML só,"""
+    """ que abre sem internet.\n"""
+    """\n"""
+    """Uso:\n"""
+    """  python3 monta.py [pasta_dos_dados] [pasta_das_fotos] """
+    """[saida] [--sem-vivos]\n"""
+    """\n"""
+    """Se faltar um caminho, vale: dados = ./dados, fotos = .."""
+    """/fotos (ao lado da pasta dos dados),\n"""
+    """saida = arvore.html, também ao lado da pasta dos dados. """
+    """Com --sem-vivos, a saída padrão é arvore-sem-vivos.html.\n"""
+    """\n"""
+    """Não altera os dados. O que vier fora do formato é pulado e """
+    """avisado na tela.\n"""
+    """De quem está vivo, só o nome e o sexo entram na página. """
+    """Com --sem-vivos, nem o nome.\n"""
+)
 
 import argparse
 import base64
-import datetime
+import datetime as dt
 import html
 import json
 import pathlib
@@ -26,8 +33,11 @@ import unicodedata
 from typing import ClassVar
 
 AQUI = pathlib.Path(__file__).resolve().parent
-TETO = 15 * 1024 * 1024  # tamanho máximo do arquivo, antes de encolher as fotos
-IDADE = 110  # sem notícia de morte, quem nasceu há menos anos que isso conta como vivo
+TETO = (
+    15 * 1024 * 1024
+)  # tamanho máximo do arquivo, antes de encolher as fotos
+# sem notícia de morte, quem nasceu há menos anos que isso conta como vivo
+IDADE = 110
 DESCENDENTES = ("conjuge", "filhos")  # só a pessoa da posição 1 tem
 NIVEIS = {"provado", "certo", "provavel", "familia", "pista"}
 DE = {
@@ -41,10 +51,14 @@ MORTE = re.compile(
     r"\bmorr|\bfalec|\bóbito|\bfoi enterrad|\bfoi sepultad|†", re.IGNORECASE
 )
 NASCEU = re.compile(
-    r"(?:[oa] )?(?:registrad|batizad|nascid|recém|beb[êé]|criança)", re.IGNORECASE
+    r"(?:[oa] )?(?:registrad|batizad|nascid|recém|beb[êé]|criança)",
+    re.IGNORECASE,
 )  # papel de quem o registro é
 SEM_NOTICIA = re.compile(
-    r"não (?:se sabe|sabemos|há notícia)|sem notícia|se (?:já )?morreu|não (?:morreu|faleceu)",
+    (
+        r"não (?:se sabe|sabemos|há notícia)|sem notícia|se "
+        r"(?:já )?morreu|não (?:morreu|faleceu)"
+    ),
     re.IGNORECASE,
 )
 _COMECO = r"\W*(?:(?:nasceu|nascid[oa]|batizad[oa]|registrad[oa])\s+)?"
@@ -52,7 +66,8 @@ SEM_LIMITE = re.compile(
     _COMECO + r"(?:depois de|após|a partir de)\b", re.IGNORECASE
 )  # nascimento sem ano máximo
 ENTRE = re.compile(
-    _COMECO + r"entre\b.*?(?<!\d)(\d{4})(?!\d).*?(?<!\d)(\d{4})(?!\d)", re.IGNORECASE
+    _COMECO + r"entre\b.*?(?<!\d)(\d{4})(?!\d).*?(?<!\d)(\d{4})(?!\d)",
+    re.IGNORECASE,
 )
 BLOCOS = {
     "cap": "",
@@ -64,7 +79,19 @@ BLOCOS = {
     "linha": "l",
     "conta": "l",
 }  # tipo de bloco da história: o campo que não pode faltar
-LIGACAO = {"da", "de", "do", "das", "dos", "e", "di", "della", "del", "von", "van"}
+LIGACAO = {
+    "da",
+    "de",
+    "do",
+    "das",
+    "dos",
+    "e",
+    "di",
+    "della",
+    "del",
+    "von",
+    "van",
+}
 
 
 # ---------- pequenas ajudas ----------
@@ -85,10 +112,14 @@ def ano_de(v):
 
 
 def nasceu_ate(hoje, ano, *textos):
-    """O último ano em que a pessoa pode ter nascido, para não tratar como morto quem pode estar vivo.
+    """
+    O último ano em que a pessoa pode ter nascido, para não tratar como
+    morto quem pode estar vivo.
 
-    "Entre 1900 e 1950" vale 1950, e não 1900. "Depois de 1900" não tem limite: vale como se não houvesse data,
-    a não ser que o próprio ano já seja recente."""
+    "Entre 1900 e 1950" vale 1950, e não 1900. "Depois de 1900" não tem
+    limite: vale como se não houvesse data,
+    a não ser que o próprio ano já seja recente.
+    """
     t = next((str(t) for t in textos if ano_de(t)), "")
     if SEM_LIMITE.match(t):
         return ano_de(t) if ano_de(t) > hoje - IDADE else None
@@ -97,7 +128,10 @@ def nasceu_ate(hoje, ano, *textos):
 
 
 def outra_arvore(v, sem_vivos, avisos):
-    """O link para a segunda página da família, como a do casal que criou e a do casal de sangue. Só vale arquivo da mesma pasta."""
+    """
+    O link para a segunda página da família, como a do casal que criou e a
+    do casal de sangue. Só vale arquivo da mesma pasta.
+    """
     if not v:
         return None
     arq, nome = (
@@ -107,7 +141,9 @@ def outra_arvore(v, sem_vivos, avisos):
     )
     if not nome or not re.fullmatch(r"[\w][\w .-]*\.html", arq):
         avisos.append(
-            'familia.json: "outra_arvore" precisa de "nome" e de "arquivo", que é o nome de um .html da mesma pasta. O botão não entrou'
+            'familia.json: "outra_arvore" precisa de "nome" '
+            'e de "arquivo", que é o nome de um .html da '
+            "mesma pasta. O botão não entrou"
         )
         return None
     if sem_vivos and not arq.endswith(
@@ -122,7 +158,10 @@ def ger(pos):
 
 
 def dobra(s: str) -> str:
-    """Tira os acentos sem mudar o número de letras, para achar a mesma palavra escrita de outro jeito."""
+    """
+    Tira os acentos sem mudar o número de letras, para achar a mesma palavra
+    escrita de outro jeito.
+    """
     if s.isascii():
         return s
     return "".join(unicodedata.normalize("NFD", c)[0] for c in s)
@@ -170,7 +209,9 @@ def fichas(d, chave, nome, avisos):
         if isinstance(x, dict):
             r.append(x)
         else:
-            avisos.append(f"{nome}: item pulado, não é uma ficha: {str(x)[:40]}")
+            avisos.append(
+                f"{nome}: item pulado, não é uma ficha: {str(x)[:40]}"
+            )
     return r
 
 
@@ -178,23 +219,33 @@ def fichas(d, chave, nome, avisos):
 
 
 def tem_morte(texto):
-    """O texto diz que a pessoa morreu? Vale data, "já falecida", "1901 a 1980"."""
+    """
+    O texto diz que a pessoa morreu? Vale data, "já falecida", "1901 a
+    1980".
+    """
     t = str(texto or "")
     faixas = re.sub(
         r"\bcitad[oa]s?\b[^,;.]*", "", t, flags=re.IGNORECASE
     )  # "citada de 1950 a 1960" não é nascimento e morte
     return not SEM_NOTICIA.search(t) and bool(
-        MORTE.search(t) or re.search(r"\d{4}\s*(?:a|até|-|\u2013)\s*\d{4}", faixas)
+        MORTE.search(t)
+        or re.search(r"\d{4}\s*(?:a|até|-|\u2013)\s*\d{4}", faixas)
     )
 
 
 def parece_viva(p, docs, hoje):
-    """Sem notícia de morte e nova o bastante para estar viva. Devolve o motivo, ou None."""
+    """
+    Sem notícia de morte e nova o bastante para estar viva. Devolve o
+    motivo, ou None.
+    """
     return parece_viva_grupo([p], docs, hoje)
 
 
 def parece_viva_grupo(membros, docs, hoje):
-    """Decide vivo/morto para uma pessoa e seus ponteiros mesmo_que como um grupo único."""
+    """
+    Decide vivo/morto para uma pessoa e seus ponteiros mesmo_que como um
+    grupo único.
+    """
     posicoes = {m["pos"] for m in membros}
     anos, nascs = [], []
     for p in membros:
@@ -204,7 +255,10 @@ def parece_viva_grupo(membros, docs, hoje):
         if isinstance(m, dict) and (
             ano_de(m.get("ano"))
             or tem_morte(m.get("texto"))
-            or (ano_de(m.get("texto")) and not SEM_NOTICIA.search(str(m["texto"])))
+            or (
+                ano_de(m.get("texto"))
+                and not SEM_NOTICIA.search(str(m["texto"]))
+            )
         ):
             return None
         if tem_morte(p.get("anos")):
@@ -231,9 +285,13 @@ def parece_viva_grupo(membros, docs, hoje):
                 if (
                     re.search("óbito", str(d.get("tipo")))
                     and re.match(
-                        r"(?:[oa] )?falecid", str(x.get("papel") or ""), re.IGNORECASE
+                        r"(?:[oa] )?falecid",
+                        str(x.get("papel") or ""),
+                        re.IGNORECASE,
                     )
-                ) or re.search(r"já falecid", str(x.get("papel") or ""), re.IGNORECASE):
+                ) or re.search(
+                    r"já falecid", str(x.get("papel") or ""), re.IGNORECASE
+                ):
                     return None
                 anos.append(ano_de(d.get("ano")))
     if nascs:
@@ -258,7 +316,10 @@ def parece_viva_grupo(membros, docs, hoje):
 
 
 def parente(x, geracao, hoje, tratados):
-    """Irmão, tio, sobrinho ou outro par. Se está vivo, ou pode estar, ficam só o nome, o sexo e o lugar na família."""
+    """
+    Irmão, tio, sobrinho ou outro par. Se está vivo, ou pode estar, ficam só
+    o nome, o sexo e o lugar na família.
+    """
     x = dict(x)
     t = f"{x.get('anos') or ''} {x.get('nota') or ''}"
     vivo = x.get("vivo") is True
@@ -298,10 +359,14 @@ def parente(x, geracao, hoje, tratados):
 
 
 class Esconde:
-    """Troca o nome de quem está vivo por "Pessoa viva" em qualquer texto.
+    """
+    Troca o nome de quem está vivo por "Pessoa viva" em qualquer texto.
 
-    Vale o nome inteiro, com ou sem acento, em letra grande ou pequena, e também o primeiro nome sozinho
-    quando nenhum falecido tem o mesmo. O nome de um falecido nunca é cortado no meio."""
+    Vale o nome inteiro, com ou sem acento, em letra grande ou pequena, e
+    também o primeiro nome sozinho
+    quando nenhum falecido tem o mesmo. O nome de um falecido nunca é
+    cortado no meio.
+    """
 
     ANTES, DEPOIS = r"(?<![^\W\d_])", r"(?![^\W\d_])"
     SANTO = "".join(
@@ -344,14 +409,20 @@ class Esconde:
             return [w for w in re.split(r"[\s.]+", dobra(n)) if w]
 
         def fortes(n: str) -> list[str]:
-            return [w for w in partes(n)[1:] if w.lower() not in LIGACAO and len(w) > 1]
+            return [
+                w
+                for w in partes(n)[1:]
+                if w.lower() not in LIGACAO and len(w) > 1
+            ]
 
         primeiros = {p[0].lower() for p in map(partes, self.mortos) if p}
         primeiros |= {
             dobra(n).lower() for n in lugares if " " not in n
         }  # uma cidade pode ter nome de gente
         todos = sorted(
-            {re.escape(w) for v in self.vivos for w in fortes(v)}, key=len, reverse=True
+            {re.escape(w) for v in self.vivos for w in fortes(v)},
+            key=len,
+            reverse=True,
         )
         self.regras, self.sos, self.ambiguos = [], set(), set()
         for v in sorted(self.vivos, key=len, reverse=True):
@@ -361,7 +432,9 @@ class Esconde:
             self.regras.append(
                 (
                     re.compile(
-                        self.ANTES + r"[\W_]+".join(map(re.escape, p)) + self.DEPOIS,
+                        self.ANTES
+                        + r"[\W_]+".join(map(re.escape, p))
+                        + self.DEPOIS,
                         re.IGNORECASE,
                     ),
                     self.vivos[v],
@@ -389,9 +462,9 @@ class Esconde:
                         self.vivos[v],
                     )
                 )
-        fixos = {m for n in self.mortos for m in (n, " ".join(n.split()[:2]))} | {
-            n for n in lugares if " " in n
-        }
+        fixos = {
+            m for n in self.mortos for m in (n, " ".join(n.split()[:2]))
+        } | {n for n in lugares if " " in n}
         fixos = sorted(
             (r"\s+".join(map(re.escape, dobra(m).split())) for m in fixos),
             key=len,
@@ -399,7 +472,8 @@ class Esconde:
         )
         self.fixos = (
             re.compile(
-                self.ANTES + "(?:" + "|".join(fixos) + ")" + self.DEPOIS, re.IGNORECASE
+                self.ANTES + "(?:" + "|".join(fixos) + ")" + self.DEPOIS,
+                re.IGNORECASE,
             )
             if fixos
             else None
@@ -417,16 +491,22 @@ class Esconde:
             for m in r.finditer(d):
                 if fixos is None:
                     fixos = (
-                        [f.span() for f in self.fixos.finditer(d)] if self.fixos else []
+                        [f.span() for f in self.fixos.finditer(d)]
+                        if self.fixos
+                        else []
                     )
                 a, b = m.span()
                 if any(x <= a and y >= b and y - x > b - a for x, y in fixos):
                     continue
                 art = re.search(
-                    r"(?<![^\W_])([oa]|[dn][oa]|pel[oa]|ao|à) $", s[:a], re.IGNORECASE
+                    r"(?<![^\W_])([oa]|[dn][oa]|pel[oa]|ao|à) $",
+                    s[:a],
+                    re.IGNORECASE,
                 )
                 i = art.start(1) if art else a
-                comeco = not s[:i].strip() or re.search(r'[.!?:"\u201c]\s*$', s[:i])
+                comeco = not s[:i].strip() or re.search(
+                    r'[.!?:"\u201c]\s*$', s[:i]
+                )
                 t = art[1].lower() if art else ""
                 t = (
                     "a " if t == "a" and sexo == "M" else self.ARTIGO[t]
@@ -448,7 +528,10 @@ class Esconde:
         if isinstance(v, list):
             return [self.tudo(x, menos) for x in v]
         if isinstance(v, dict):
-            return {k: x if k in menos else self.tudo(x, menos) for k, x in v.items()}
+            return {
+                k: x if k in menos else self.tudo(x, menos)
+                for k, x in v.items()
+            }
         return v
 
     def restos(self, texto, tambem_primeiro):
@@ -459,10 +542,15 @@ class Esconde:
             if " " not in v or dobra(v).lower() in iguais:
                 continue
             partes = dobra(v).split()
-            # Sem o prenome nem vale testar os limites e os espaços do nome completo.
-            if partes and not re.search(re.escape(partes[0]), d, re.IGNORECASE):
+            # Sem o prenome nem vale testar os limites e os espaços do nome
+            # completo.
+            if partes and not re.search(
+                re.escape(partes[0]), d, re.IGNORECASE
+            ):
                 continue
-            padrao = self.ANTES + r"\s+".join(map(re.escape, partes)) + self.DEPOIS
+            padrao = (
+                self.ANTES + r"\s+".join(map(re.escape, partes)) + self.DEPOIS
+            )
             if any(
                 not self.dentro(d, m.span())
                 for m in re.finditer(padrao, d, re.IGNORECASE)
@@ -478,7 +566,10 @@ class Esconde:
                     + f"(?:{re.escape(n)}|{re.escape(n.upper())})"
                     + self.DEPOIS
                 )
-                if any(not self.dentro(d, m.span()) for m in re.finditer(padrao, d)):
+                if any(
+                    not self.dentro(d, m.span())
+                    for m in re.finditer(padrao, d)
+                ):
                     r.append(n)
         return r
 
@@ -498,7 +589,7 @@ class Esconde:
 def monta(dados, fotos, sem_vivos=False, hoje=None):
     """Lê a pasta dos dados e devolve (html, avisos, conta)."""
     dados, fotos = pathlib.Path(dados), pathlib.Path(fotos)
-    hoje = hoje or datetime.date.today().year
+    hoje = hoje or dt.date.today().year
     avisos = []
     bp = le(dados, "pessoas.json", "pessoas", avisos, obrigatorio=True)
     bd, bl = (
@@ -525,8 +616,10 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             pos >>= 1
         return False
 
-    # pessoas: primeiro resolve grupos de implexo (mesmo_que) e decide vivo/morto por grupo
-    # ANTES de aplicar 'fora', para que uma canônica viva em 'fora' continue protegendo seus ponteiros.
+    # pessoas: primeiro resolve grupos de implexo (mesmo_que) e decide
+    # vivo/morto por grupo
+    # ANTES de aplicar 'fora', para que uma canônica viva em 'fora' continue
+    # protegendo seus ponteiros.
     brutos_p = fichas(bp, "pessoas", "pessoas.json", avisos)
     brutos = fichas(bd, "documentos", "documentos.json", avisos)
 
@@ -542,7 +635,8 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             or pos in por_pos_todos
         ):
             avisos.append(
-                f"pessoa pulada (sem posição, sem nome ou repetida): {pos} {raw.get('nome')}"
+                "pessoa pulada (sem posição, sem nome ou "
+                f"repetida): {pos} {raw.get('nome')}"
             )
             continue
         p = dict(raw)
@@ -550,7 +644,8 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         por_pos_todos[pos] = p
         todas_validas.append(p)
 
-    # Resolve mesmo_que em cada ficha (sem ciclos nem alvos inexistentes) considerando também quem está em 'fora'
+    # Resolve mesmo_que em cada ficha (sem ciclos nem alvos inexistentes)
+    # considerando também quem está em 'fora'
     raiz_grupo = {}
     for p in todas_validas:
         pos = p["pos"]
@@ -558,15 +653,24 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         if mq is None:
             raiz_grupo[pos] = pos
             continue
-        if not isinstance(mq, int) or isinstance(mq, bool) or mq < 1 or mq == pos:
+        if (
+            not isinstance(mq, int)
+            or isinstance(mq, bool)
+            or mq < 1
+            or mq == pos
+        ):
             if not e_fora(pos):
-                avisos.append(f"{pos} {p['nome']}: mesmo_que inválido ({mq}), ignorado")
+                avisos.append(
+                    f"{pos} {p['nome']}: mesmo_que inválido ({mq}), ignorado"
+                )
             p.pop("mesmo_que", None)
             raiz_grupo[pos] = pos
         elif mq not in por_pos_todos:
             if not e_fora(pos):
                 avisos.append(
-                    f"{pos} {p['nome']}: mesmo_que aponta para posição que não existe ({mq}), ignorado"
+                    f"{pos} {p['nome']}: mesmo_que aponta "
+                    f"para posição que não existe ({mq}), "
+                    "ignorado"
                 )
             p.pop("mesmo_que", None)
             raiz_grupo[pos] = pos
@@ -590,14 +694,17 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
                 atual = prox
             if atual is None:
                 if not e_fora(pos):
-                    avisos.append(f"{pos} {p['nome']}: ciclo em mesmo_que, ignorado")
+                    avisos.append(
+                        f"{pos} {p['nome']}: ciclo em mesmo_que, ignorado"
+                    )
                 p.pop("mesmo_que", None)
                 raiz_grupo[pos] = pos
             else:
                 p["mesmo_que"] = atual
                 raiz_grupo[pos] = atual
 
-    # Agrupa canônica + ponteiros (incluindo quem está em 'fora') e decide vivo/morto antes de chamar anota()
+    # Agrupa canônica + ponteiros (incluindo quem está em 'fora') e decide
+    # vivo/morto antes de chamar anota()
     grupos = {}
     for p in todas_validas:
         grupos.setdefault(raiz_grupo[p["pos"]], []).append(p)
@@ -615,18 +722,22 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         else:
             grupo_vivo[raiz_g] = False
 
-    # Agora aplica 'fora'; ponteiros cuja canônica saiu herdam dados e proteções do grupo
+    # Agora aplica 'fora'; ponteiros cuja canônica saiu herdam dados e
+    # proteções do grupo
     validas = []
     por_pos_bruto = {}
     for p in todas_validas:
         pos = p["pos"]
         if e_fora(pos):
-            avisos.append(f"posição {pos} fora por escolha da família: não entrou")
+            avisos.append(
+                f"posição {pos} fora por escolha da família: não entrou"
+            )
             continue
         por_pos_bruto[pos] = p
         validas.append(p)
 
-    # Se a canônica de um grupo saiu por 'fora', promove o primeiro membro visível (ou limpa mesmo_que)
+    # Se a canônica de um grupo saiu por 'fora', promove o primeiro membro
+    # visível (ou limpa mesmo_que)
     nova_canon = {}
     for p in validas:
         raiz_g = raiz_grupo[p["pos"]]
@@ -637,7 +748,13 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             else:
                 p["mesmo_que"] = nova_canon[raiz_g]
 
-    pessoas, vistos, vivos, nomes_vivos, nomes_mortos = [], set(), set(), {}, set()
+    pessoas, vistos, vivos, nomes_vivos, nomes_mortos = (
+        [],
+        set(),
+        set(),
+        {},
+        set(),
+    )
 
     def anota(x):
         if x.get("vivo"):
@@ -651,13 +768,22 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             anota(y)
 
     def dos_lados(p, campos):
-        """Irmãos, pares e outros parentes da ficha, já sem o que não se mostra de quem está vivo."""
+        """
+        Irmãos, pares e outros parentes da ficha, já sem o que não se mostra
+        de quem está vivo.
+        """
         pos, tratados = p["pos"], []
         for k in campos:
-            ok = [x for x in lista(p.get(k)) if isinstance(x, dict) and x.get("nome")]
+            ok = [
+                x
+                for x in lista(p.get(k))
+                if isinstance(x, dict) and x.get("nome")
+            ]
             if len(ok) < len(lista(p.get(k))):
                 avisos.append(
-                    f'{pos}: em "{k}", {len(lista(p.get(k))) - len(ok)} sem nome, pulado'
+                    f'{pos}: em "{k}", '
+                    f"{len(lista(p.get(k))) - len(ok)} sem "
+                    "nome, pulado"
                 )
             p[k] = [parente(x, ger(pos), hoje, tratados) for x in ok]
             for x in p[k]:
@@ -667,12 +793,16 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
                             f'{pos}: nível desconhecido em "{k}": {x["nivel"]}'
                         )
                     x["nivel"] = (
-                        "familia" if x.get("nivel") or k == "pares" else "certo"
+                        "familia"
+                        if x.get("nivel") or k == "pares"
+                        else "certo"
                     )
                 anota(x)
         if tratados:
             avisos.append(
-                f"{pos} {p['nome']}: parentes sem notícia de morte, tratados como vivos: {', '.join(tratados)}"
+                f"{pos} {p['nome']}: parentes sem notícia de "
+                "morte, tratados como vivos: "
+                f"{', '.join(tratados)}"
             )
 
     motivo_avisado = set()
@@ -691,9 +821,13 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         if motivo and raiz_g not in motivo_avisado:
             motivo_avisado.add(raiz_g)
             avisos.append(
-                f'{pos} {p["nome"]}: {motivo}. Foi tratada como viva. Se já morreu, preencha "morte" (sem data, escreva "Já morreu")'
+                f"{pos} {p['nome']}: {motivo}. Foi tratada "
+                'como viva. Se já morreu, preencha "morte" '
+                '(sem data, escreva "Já morreu")'
             )
-        if grupo_vivo[raiz_g]:  # de quem está vivo só entram o nome, o sexo e os irmãos
+        if grupo_vivo[
+            raiz_g
+        ]:  # de quem está vivo só entram o nome, o sexo e os irmãos
             vivos.add(pos)
             nomes_grupo = []
             for m in grupos[raiz_g]:
@@ -722,7 +856,8 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         p["vivo"] = False
         if p.get("nivel") not in NIVEIS:
             avisos.append(
-                f'{pos} {p["nome"]}: nível desconhecido ({p.get("nivel")}), virou "familia"'
+                f"{pos} {p['nome']}: nível desconhecido "
+                f'({p.get("nivel")}), virou "familia"'
             )
             p["nivel"] = "familia"
         for k in ("nasc", "morte"):
@@ -774,28 +909,37 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         anota(p)
         pessoas.append(p)
     if 1 not in vistos:
-        raise SystemExit("pessoas.json: falta a posição 1. É dela que a árvore sobe.")
+        raise SystemExit(
+            "pessoas.json: falta a posição 1. É dela que a árvore sobe."
+        )
     avisos.extend(
         f"{pos}: o filho dela ou dele ({pos >> 1}) não está na lista"
         for pos in sorted(vistos)
         if pos > 1 and pos >> 1 not in vistos
     )
 
-    # avisa se há antepassados pendurados acima de um ponteiro mesmo_que (eles ficam fora do desenho)
-    ponteiros = {p["pos"]: p["mesmo_que"] for p in pessoas if p.get("mesmo_que")}
+    # avisa se há antepassados pendurados acima de um ponteiro mesmo_que
+    # (eles ficam fora do desenho)
+    ponteiros = {
+        p["pos"]: p["mesmo_que"] for p in pessoas if p.get("mesmo_que")
+    }
     for pos in sorted(vistos):
         anc = pos >> 1
         while anc >= 1:
             if anc in ponteiros:
                 avisos.append(
-                    f"{pos}: está acima de um ponteiro mesmo_que (posição {anc}); mova os pais para a posição canônica {ponteiros[anc]}"
+                    f"{pos}: está acima de um ponteiro "
+                    f"mesmo_que (posição {anc}); mova os "
+                    "pais para a posição canônica "
+                    f"{ponteiros[anc]}"
                 )
                 break
             anc >>= 1
 
     # documentos
     docs, slugs = [], set()
-    for d in brutos:
+    for documento in brutos:
+        d = documento
         s = d.get("slug")
         if (
             not isinstance(s, str)
@@ -804,7 +948,8 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             or s in slugs
         ):
             avisos.append(
-                f"documento pulado (sem título, repetido ou com slug que não vale): {s}"
+                "documento pulado (sem título, repetido ou "
+                f"com slug que não vale): {s}"
             )
             continue
         slugs.add(s)
@@ -828,7 +973,10 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         )
         if d["_nasc"]:
             avisos.append(
-                f"{s}: é o registro de uma pessoa viva, o papel dela saiu. A data e o título do documento contam quando ela nasceu: veja se ele precisa estar aqui"
+                f"{s}: é o registro de uma pessoa viva, o "
+                "papel dela saiu. A data e o título do "
+                "documento contam quando ela nasceu: veja "
+                "se ele precisa estar aqui"
             )
         elif d["_vivo"]:
             avisos.append(f"{s}: cita pessoa viva, o papel dela saiu")
@@ -860,12 +1008,15 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             lugares.append(lugar)
         else:
             avisos.append(
-                f"lugar pulado (sem slug, sem nome, sem latitude e longitude, ou repetido): {lugar.get('slug') or lugar.get('nome')}"
+                "lugar pulado (sem slug, sem nome, sem "
+                "latitude e longitude, ou repetido): "
+                f"{lugar.get('slug') or lugar.get('nome')}"
             )
 
     # histórias
     historias = []
-    for h in fichas(bh, "historias", "historias.json", avisos):
+    for historia in fichas(bh, "historias", "historias.json", avisos):
+        h = historia
         if (
             not h.get("slug")
             or not h.get("titulo")
@@ -873,7 +1024,8 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             or any(x["slug"] == h["slug"] for x in historias)
         ):
             avisos.append(
-                f"história pulada (sem slug, sem título, sem blocos ou repetida): {h.get('slug')}"
+                "história pulada (sem slug, sem título, sem "
+                f"blocos ou repetida): {h.get('slug')}"
             )
             continue
         h = {"resumo": "", "lugar": "", **h, "anos": str(h.get("anos") or "?")}
@@ -886,12 +1038,17 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         ]
         if len(certos) < len(h["blocos"]):
             avisos.append(
-                f"história {h['slug']}: blocos pulados, de tipo desconhecido ou vazios: {len(h['blocos']) - len(certos)}"
+                f"história {h['slug']}: blocos pulados, de "
+                "tipo desconhecido ou vazios: "
+                f"{len(h['blocos']) - len(certos)}"
             )
         h["blocos"] = certos
         for b in h["blocos"]:
             if b["t"] == "cap":
-                b["data"], b["tit"] = str(b.get("data") or ""), str(b.get("tit") or "")
+                b["data"], b["tit"] = (
+                    str(b.get("data") or ""),
+                    str(b.get("tit") or ""),
+                )
             if b["t"] in ("candidatos", "linha"):
                 b["l"] = [
                     {**x, "data": str(x.get("data") or "")}
@@ -900,7 +1057,9 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
                 ]
             if b["t"] == "conta":
                 b["l"] = [
-                    x for x in lista(b["l"]) if isinstance(x, list) and len(x) == 2
+                    x
+                    for x in lista(b["l"])
+                    if isinstance(x, list) and len(x) == 2
                 ]
             for k in ("x", "docs", "l", "f"):
                 if k in b:
@@ -909,14 +1068,19 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             h[k] = [str(x) for x in lista(h.get(k))]
         h["liga"] = [q for q in lista(h.get("liga")) if isinstance(q, int)]
         h["quem"] = [
-            q for q in lista(h.get("quem")) if isinstance(q, list) and len(q) == 2
+            q
+            for q in lista(h.get("quem"))
+            if isinstance(q, list) and len(q) == 2
         ]
         historias.append(h)
         citados = [
             k
             for b in h["blocos"]
-            for k in (b.get("docs") or []) + ([b["doc"]] if b.get("doc") else [])
-        ] + re.findall(r"\[\[([\w-]+)\|", json.dumps(h["blocos"], ensure_ascii=False))
+            for k in (b.get("docs") or [])
+            + ([b["doc"]] if b.get("doc") else [])
+        ] + re.findall(
+            r"\[\[([\w-]+)\|", json.dumps(h["blocos"], ensure_ascii=False)
+        )
         avisos += [
             f"história {h['slug']}: documento citado não existe: {k}"
             for k in citados
@@ -941,7 +1105,9 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             if s not in slugs
         ]
         avisos += [
-            f"{p['pos']}: lugar sem ficha: {s}" for s in lug if s and s not in ls
+            f"{p['pos']}: lugar sem ficha: {s}"
+            for s in lug
+            if s and s not in ls
         ]
     for d in docs:
         if d.get("lugar") and d["lugar"] not in ls:
@@ -949,7 +1115,8 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         for x in d["papeis"]:
             if x.get("pos") and x["pos"] not in vistos:
                 avisos.append(
-                    f"{d['slug']}: papel aponta para posição que não existe: {x['pos']}"
+                    f"{d['slug']}: papel aponta para posição "
+                    f"que não existe: {x['pos']}"
                 )
 
     # nomes dos ramos: os que a família escolheu, ou os sobrenomes
@@ -967,9 +1134,16 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             or de[0].upper() + de[1:]
         )
     for r, nome_ramo in ramos.items():
-        if not escolhidos.get(str(r)) and list(ramos.values()).count(nome_ramo) > 1:
+        if (
+            not escolhidos.get(str(r))
+            and list(ramos.values()).count(nome_ramo) > 1
+        ):
             ramos[r] = f"{nome_ramo} ({DE[r]})"
-    curtos = bf.get("nomes_curtos") if isinstance(bf.get("nomes_curtos"), dict) else {}
+    curtos = (
+        bf.get("nomes_curtos")
+        if isinstance(bf.get("nomes_curtos"), dict)
+        else {}
+    )
     familia = {
         "titulo": str(bf.get("titulo") or "Nossa família"),
         "ramos": {r: {"nome": n} for r, n in ramos.items()},
@@ -979,9 +1153,11 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             for k, v in curtos.items()
             if str(k).isdigit() and int(k) not in vivos
         },
-        "outra_arvore": outra_arvore(bf.get("outra_arvore"), sem_vivos, avisos),
+        "outra_arvore": outra_arvore(
+            bf.get("outra_arvore"), sem_vivos, avisos
+        ),
         "sem_vivos": bool(sem_vivos),
-        "feita": datetime.date.today().strftime("%d/%m/%Y"),
+        "feita": dt.date.today().strftime("%d/%m/%Y"),
     }
     descartados = fichas(bp, "descartados", "pessoas.json", avisos)
 
@@ -996,7 +1172,9 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             avisos.append(f"{d['slug']}: foto não encontrada: {d['foto']}")
             d["foto"] = None
         elif not mime(f.read_bytes()[:16]):
-            avisos.append(f"{d['slug']}: a foto não é JPG, PNG nem WebP: {d['foto']}")
+            avisos.append(
+                f"{d['slug']}: a foto não é JPG, PNG nem WebP: {d['foto']}"
+            )
             d["foto"] = None
         else:
             arqs[d["foto"]] = f
@@ -1015,7 +1193,9 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         )
         for n in sorted(set(nomes_vivos) & nomes_mortos):
             avisos.append(
-                f"há uma pessoa viva e uma falecida com o mesmo nome ({n}): o nome da falecida ficou na ficha dela"
+                "há uma pessoa viva e uma falecida com o "
+                f"mesmo nome ({n}): o nome da falecida ficou "
+                "na ficha dela"
             )
         pessoas, docs, historias, arqs = tira_vivos(
             esc, pessoas, docs, historias, arqs, avisos
@@ -1049,7 +1229,10 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             for n in sorted(esc.ambiguos):
                 if re.search(Esconde.ANTES + re.escape(n) + Esconde.DEPOIS, t):
                     avisos.append(
-                        f'os textos citam "{n}" sem sobrenome. Há gente viva e falecida com esse primeiro nome: confira quem é'
+                        f'os textos citam "{n}" sem '
+                        "sobrenome. Há gente viva e "
+                        "falecida com esse primeiro nome: "
+                        "confira quem é"
                     )
     for d in docs:
         d.pop("_vivo", None)
@@ -1060,7 +1243,9 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         f.read_text("utf-8")
         for f in [AQUI / "estilo.css", *sorted((AQUI / "css").glob("*.css"))]
     )
-    js = "\n".join(f.read_text("utf-8") for f in sorted((AQUI / "js").glob("*.js")))
+    js = "\n".join(
+        f.read_text("utf-8") for f in sorted((AQUI / "js").glob("*.js"))
+    )
     modelo = (
         (AQUI / "modelo.html")
         .read_text("utf-8")
@@ -1077,7 +1262,9 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
 
     def junta(imagens):
         t = json.dumps(
-            {**pacote, "fotos": imagens}, ensure_ascii=False, separators=(",", ":")
+            {**pacote, "fotos": imagens},
+            ensure_ascii=False,
+            separators=(",", ":"),
         )
         t = (
             t.replace("<", "\\u003c")
@@ -1096,7 +1283,11 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
         prog = redimensionador()
         if not prog:
             avisos.append(
-                "o arquivo ficou grande. Nenhum programa para encolher fotos foi encontrado (sips no macOS, ImageMagick ou ffmpeg): elas ficaram no tamanho original. Se quiser um arquivo menor, encolha as fotos antes"
+                "o arquivo ficou grande. Nenhum programa "
+                "para encolher fotos foi encontrado (sips "
+                "no macOS, ImageMagick ou ffmpeg): elas "
+                "ficaram no tamanho original. Se quiser um "
+                "arquivo menor, encolha as fotos antes"
             )
         else:
             reduziu = False
@@ -1108,22 +1299,30 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
                     tamanho_antes = tamanho
                     reduziu = True
                     avisos.append(
-                        f"passou do tamanho: fotos encolhidas para {lado} pontos ({prog})"
+                        "passou do tamanho: fotos "
+                        f"encolhidas para {lado} pontos "
+                        f"({prog})"
                     )
                 if tamanho_antes <= TETO * 0.97:
                     break
             if not reduziu:
                 avisos.append(
-                    f"o arquivo ficou grande e {prog} não conseguiu diminuir as fotos; encolha antes se quiser um arquivo menor"
+                    f"o arquivo ficou grande e {prog} não "
+                    "conseguiu diminuir as fotos; encolha "
+                    "antes se quiser um arquivo menor"
                 )
 
-    if esc:  # última conferência, no arquivo já pronto. Se sobrou algum nome, nada é gravado.
-        sobrou = esc.restos(json.dumps(pacote, ensure_ascii=False), True) + esc.restos(
-            junta({}), False
-        )
+    # última conferência, no arquivo já pronto. Se sobrou algum nome, nada é
+    # gravado.
+    if esc:
+        sobrou = esc.restos(
+            json.dumps(pacote, ensure_ascii=False), True
+        ) + esc.restos(junta({}), False)
         if sobrou:
             raise SystemExit(
-                f"Não gravei: ainda há {len(set(sobrou))} nome de gente viva no arquivo. Confira nos dados: {', '.join(sorted(set(sobrou)))}"
+                f"Não gravei: ainda há {len(set(sobrou))} "
+                "nome de gente viva no arquivo. Confira nos "
+                f"dados: {', '.join(sorted(set(sobrou)))}"
             )
     conta = {
         "pessoas": len(pessoas),
@@ -1137,7 +1336,10 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
 
 
 def tira_vivos(esc, pessoas, docs, historias, arqs, avisos):
-    """A versão que pode ser mostrada: sem os nomes, e sem as fotos de papéis que citam gente viva."""
+    """
+    A versão que pode ser mostrada: sem os nomes, e sem as fotos de papéis
+    que citam gente viva.
+    """
 
     def parentes(lista_parentes):
         r = []
@@ -1169,7 +1371,15 @@ def tira_vivos(esc, pessoas, docs, historias, arqs, avisos):
             continue
         q = {
             k: v
-            if k in ("nome", "outros_nomes", "irmaos", "pares", "irmaos_e_filhos", "id")
+            if k
+            in (
+                "nome",
+                "outros_nomes",
+                "irmaos",
+                "pares",
+                "irmaos_e_filhos",
+                "id",
+            )
             else esc.tudo(v, ("lugar", "docs"))
             for k, v in p.items()
         }
@@ -1183,7 +1393,9 @@ def tira_vivos(esc, pessoas, docs, historias, arqs, avisos):
     ficam, troca, imagens = [], {}, {}
     for d in docs:
         if d["_nasc"] or (d["_vivo"] and not d["papeis"]):
-            avisos.append(f"{d['slug']}: é de gente viva, não entrou nesta versão")
+            avisos.append(
+                f"{d['slug']}: é de gente viva, não entrou nesta versão"
+            )
             continue
         antes = esc.trocas
         n = {
@@ -1191,10 +1403,13 @@ def tira_vivos(esc, pessoas, docs, historias, arqs, avisos):
             "_era": d["slug"],
             "slug": f"papel-{len(ficam) + 1}",
         }
-        if d["_vivo"] or esc.trocas > antes:  # a foto e o original mostram o nome
+        if (
+            d["_vivo"] or esc.trocas > antes
+        ):  # a foto e o original mostram o nome
             if d.get("foto"):
                 avisos.append(
-                    f"{d['slug']}: cita pessoa viva, a foto não entrou nesta versão"
+                    f"{d['slug']}: cita pessoa viva, a foto "
+                    "não entrou nesta versão"
                 )
             n["foto"] = n["link"] = None
         elif d.get("foto"):
@@ -1223,9 +1438,14 @@ def tira_vivos(esc, pessoas, docs, historias, arqs, avisos):
         )
 
     contos = []
-    for i, h in enumerate(historias, 1):
+    for i, historia in enumerate(historias, 1):
+        h = historia
         h = json.loads(
-            liga(json.dumps(esc.tudo(h, ("slug", "doc", "docs")), ensure_ascii=False))
+            liga(
+                json.dumps(
+                    esc.tudo(h, ("slug", "doc", "docs")), ensure_ascii=False
+                )
+            )
         )
         for b in h["blocos"]:
             if b.get("docs"):
@@ -1239,7 +1459,9 @@ def tira_vivos(esc, pessoas, docs, historias, arqs, avisos):
     for p in novas:
         for x in p.get("pares") or []:
             if x.get("hist"):
-                x["hist"] = [renome[k] for k in lista(x["hist"]) if k in renome]
+                x["hist"] = [
+                    renome[k] for k in lista(x["hist"]) if k in renome
+                ]
     return novas, ficam, [h for h, _ in contos], imagens
 
 
@@ -1256,8 +1478,12 @@ def mime(b):
 
 
 def redimensionador():
-    """Primeiro programa disponível para reduzir fotos: sips (Mac), magick/convert (ImageMagick) ou ffmpeg."""
-    # No Windows, "convert" no PATH costuma ser o utilitário de disco System32\convert.exe.
+    """
+    Primeiro programa disponível para reduzir fotos: sips (Mac),
+    magick/convert (ImageMagick) ou ffmpeg.
+    """
+    # No Windows, "convert" no PATH costuma ser o utilitário de disco
+    # System32\convert.exe.
     candidatos = (
         ("sips", "magick", "ffmpeg")
         if sys.platform == "win32"
@@ -1313,21 +1539,34 @@ def embute(arqs, lado=None, q=None, programa=None):
                         "-i",
                         str(f),
                         "-vf",
-                        f"scale='min({lado},iw)':'min({lado},ih)':force_original_aspect_ratio=decrease",
+                        (
+                            f"scale='min({lado},iw)':'min({lado},"
+                            "ih)':force_original_aspect_ratio=de"
+                            "crease"
+                        ),
                         "-q:v",
                         qv,
                         str(s),
                     ]
                 r = subprocess.run(cmd, capture_output=True, check=False)
-                if r.returncode == 0 and s.is_file() and s.stat().st_size < len(b):
+                if (
+                    r.returncode == 0
+                    and s.is_file()
+                    and s.stat().st_size < len(b)
+                ):
                     b = s.read_bytes()
-            out[nome] = f"data:{mime(b)};base64," + base64.b64encode(b).decode()
+            out[nome] = (
+                f"data:{mime(b)};base64," + base64.b64encode(b).decode()
+            )
     return out
 
 
 def main(argv=None):
     a = argparse.ArgumentParser(
-        description="Junta os dados e as fotos da família em uma página só, que abre sem internet."
+        description=(
+            "Junta os dados e as fotos da família em uma página "
+            "só, que abre sem internet."
+        )
     )
     a.add_argument(
         "dados",
@@ -1343,12 +1582,18 @@ def main(argv=None):
     a.add_argument(
         "saida",
         nargs="?",
-        help="arquivo que será criado (padrão: arvore.html, ao lado da pasta dos dados)",
+        help=(
+            "arquivo que será criado (padrão: arvore.html, ao "
+            "lado da pasta dos dados)"
+        ),
     )
     a.add_argument(
         "--sem-vivos",
         action="store_true",
-        help='troca o nome de quem está vivo por "Pessoa viva" dentro do próprio arquivo',
+        help=(
+            'troca o nome de quem está vivo por "Pessoa viva" '
+            "dentro do próprio arquivo"
+        ),
     )
     o = a.parse_args(argv)
     dados = pathlib.Path(o.dados).resolve()
@@ -1356,7 +1601,8 @@ def main(argv=None):
     saida = (
         pathlib.Path(o.saida)
         if o.saida
-        else dados.parent / ("arvore-sem-vivos.html" if o.sem_vivos else "arvore.html")
+        else dados.parent
+        / ("arvore-sem-vivos.html" if o.sem_vivos else "arvore.html")
     )
     configura = getattr(sys.stdout, "reconfigure", None)
     if callable(configura):
@@ -1364,14 +1610,22 @@ def main(argv=None):
     pagina, avisos, n = monta(dados, fotos, o.sem_vivos)
     saida.write_text(pagina, "utf-8")
     print(
-        f"{saida}  {len(pagina.encode()) / 1048576:.1f} MB. Pessoas: {n['pessoas']}, documentos: {n['documentos']}, fotos: {n['fotos']}, lugares: {n['lugares']}, histórias: {n['historias']}."
+        f"{saida}  {len(pagina.encode()) / 1048576:.1f} MB. "
+        f"Pessoas: {n['pessoas']}, documentos: "
+        f"{n['documentos']}, fotos: {n['fotos']}, lugares: "
+        f"{n['lugares']}, histórias: {n['historias']}."
     )
+    descricao = "pessoa viva" if n["vivos"] == 1 else "pessoas vivas"
     print(
-        f" {n['vivos']} {'pessoa viva' if n['vivos'] == 1 else 'pessoas vivas'}: "
+        f" {n['vivos']} {descricao}: "
         + (
             "os nomes não estão no arquivo."
             if o.sem_vivos
-            else "só o nome, o sexo e os irmãos estão no arquivo. Para mostrar a outras pessoas, use --sem-vivos."
+            else (
+                "só o nome, o sexo e os irmãos estão no arquivo."
+                " Para mostrar a outras pessoas, use "
+                "--sem-vivos."
+            )
         )
     )
     for x in avisos:

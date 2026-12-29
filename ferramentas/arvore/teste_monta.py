@@ -28,7 +28,9 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 40
 
 def dados_de(pagina):
     dados = re.search(
-        r'<script type="application/json" id="dados">(.*?)</script>', pagina, re.DOTALL
+        r'<script type="application/json" id="dados">(.*?)</script>',
+        pagina,
+        re.DOTALL,
     )
     if not dados:
         raise AssertionError("Faltam os dados da árvore no HTML")
@@ -72,18 +74,23 @@ class OutraArvore(Base):
             familia={"outra_arvore": v},
         )
         _, d, avisos, _ = self.monta(sem_vivos)
-        return d["familia"]["outra_arvore"], [a for a in avisos if "outra_arvore" in a]
+        return d["familia"]["outra_arvore"], [
+            a for a in avisos if "outra_arvore" in a
+        ]
 
     def test_leva_para_a_outra_pagina(self):
         v = {"arquivo": "arvore-de-sangue.html", "nome": "Família de sangue"}
         self.assertEqual(self.link(v), (v, []))
 
     def test_sem_vivos_nunca_leva_para_a_pagina_com_nomes(self):
-        for arq in ("arvore-de-sangue.html", "arvore-de-sangue-sem-vivos.html"):
+        for arq in (
+            "arvore-de-sangue.html",
+            "arvore-de-sangue-sem-vivos.html",
+        ):
             self.assertEqual(
-                self.link({"arquivo": arq, "nome": "Família de sangue"}, True)[0][
-                    "arquivo"
-                ],
+                self.link({"arquivo": arq, "nome": "Família de sangue"}, True)[
+                    0
+                ]["arquivo"],
                 "arvore-de-sangue-sem-vivos.html",
             )
 
@@ -97,7 +104,9 @@ class OutraArvore(Base):
             "",
             None,
         ):
-            link, avisos = self.link({"arquivo": arq, "nome": "Família de sangue"})
+            link, avisos = self.link(
+                {"arquivo": arq, "nome": "Família de sangue"}
+            )
             self.assertIsNone(link, arq)
             self.assertEqual(len(avisos), 1, arq)
         self.assertIsNone(self.link("arvore.html")[0])
@@ -113,7 +122,9 @@ class Exemplo(Base):
             for arq in EXEMPLO_FOTOS.iterdir():
                 if arq.is_file():
                     shutil.copy2(arq, self.fotos / arq.name)
-        self.cru = json.loads((EXEMPLO / "pessoas.json").read_text("utf-8"))["pessoas"]
+        self.cru = json.loads((EXEMPLO / "pessoas.json").read_text("utf-8"))[
+            "pessoas"
+        ]
         self.vivos = [p["nome"] for p in self.cru if p.get("vivo")]
         self.vivos += [
             f["nome"]
@@ -132,10 +143,14 @@ class Exemplo(Base):
         for resto in ("/*CSS*/", "/*JS*/", "/*DADOS*/", "/*TITULO*/"):
             self.assertNotIn(resto, pagina)
         self.assertIn("<title>Família Jequitibá", pagina)
-        # links para clicar podem existir. Buscar algo na internet ao abrir, não.
+        # links para clicar podem existir. Buscar algo na internet ao abrir,
+        # não.
         self.assertEqual(
             re.findall(
-                r'src="https?://|<link[^>]+href="https?://|@import|url\(["\']?https?://|fetch\(',
+                (
+                    r'src="https?://|<link[^>]+href="https?://|'
+                    r'@import|url\(["\']?https?://|fetch\('
+                ),
                 pagina,
             ),
             [],
@@ -147,7 +162,9 @@ class Exemplo(Base):
         self.assertEqual(max(monta.ger(p["pos"]) for p in d["pessoas"]), 6)
         self.assertEqual(conta["documentos"], len(d["documentos"]))
         for x in d["documentos"]:
-            self.assertTrue(x["explicacao"].startswith("Exemplo inventado."), x["slug"])
+            self.assertTrue(
+                x["explicacao"].startswith("Exemplo inventado."), x["slug"]
+            )
             self.assertIsNone(x["link"])
 
     def test_exemplo_so_avisa_dos_vivos(self):
@@ -159,7 +176,9 @@ class Exemplo(Base):
         self.assertEqual(conta["vivos"], 3)
         for p in d["pessoas"]:
             if p["vivo"]:
-                self.assertEqual(set(p), {"pos", "nome", "sexo", "vivo", "nivel"})
+                self.assertEqual(
+                    set(p), {"pos", "nome", "sexo", "vivo", "nivel"}
+                )
         vivas = {p["pos"] for p in d["pessoas"] if p["vivo"]}
         self.assertEqual(
             [
@@ -175,7 +194,9 @@ class Exemplo(Base):
     def test_sem_vivos_tira_os_nomes_do_arquivo(self):
         saida = self.pasta / "sem.html"
         with contextlib.redirect_stdout(io.StringIO()):
-            monta.main([str(self.dados), str(self.fotos), str(saida), "--sem-vivos"])
+            monta.main(
+                [str(self.dados), str(self.fotos), str(saida), "--sem-vivos"]
+            )
         pagina = saida.read_bytes()
         for nome in self.vivos:
             self.assertNotIn(nome.encode(), pagina)
@@ -193,7 +214,9 @@ class Exemplo(Base):
 
     def test_registro_de_nascimento_de_vivo(self):
         _, d, avisos, _ = self.monta()
-        self.assertTrue(any("registro de uma pessoa viva" in a for a in avisos))
+        self.assertTrue(
+            any("registro de uma pessoa viva" in a for a in avisos)
+        )
         self.assertIn("07/10/1958", [x["data"] for x in d["documentos"]])
         _, d, avisos, _ = self.monta(True)
         self.assertNotIn("07/10/1958", [x["data"] for x in d["documentos"]])
@@ -203,7 +226,10 @@ class Exemplo(Base):
         _, d, _, _ = self.monta(True)
         slugs = {x["slug"] for x in d["documentos"]}
         citados = [
-            s for p in d["pessoas"] for f in p.get("fatos", []) for s in f["docs"]
+            s
+            for p in d["pessoas"]
+            for f in p.get("fatos", [])
+            for s in f["docs"]
         ]
         citados += re.findall(
             r"\[\[([\w-]+)\|", json.dumps(d["historias"], ensure_ascii=False)
@@ -258,7 +284,9 @@ class Vivos(Base):
             }
         )
         _, d, avisos, _ = self.monta()
-        return d["pessoas"][1]["vivo"], [a for a in avisos if "tratada como viva" in a]
+        return d["pessoas"][1]["vivo"], [
+            a for a in avisos if "tratada como viva" in a
+        ]
 
     def test_novo_e_sem_morte(self):
         for p in (
@@ -266,7 +294,10 @@ class Vivos(Base):
             {"nasc": {"texto": "por volta de 1950"}},
             {"anos": "nasceu em 1950"},
             {},
-            {"nasc": {"ano": 1950}, "morte": {"texto": "não se sabe se já morreu"}},
+            {
+                "nasc": {"ano": 1950},
+                "morte": {"texto": "não se sabe se já morreu"},
+            },
         ):
             vivo, avisos = self.situacao(**p)
             self.assertTrue(vivo, p)
@@ -296,14 +327,20 @@ class Vivos(Base):
             self.assertTrue(self.situacao(**p)[0], p)
         for p in (
             {"nasc": {"texto": "entre 1880 e 1890"}},
-            {"nasc": {"ano": 1901, "texto": "12/05/1901, registrado depois de 1950"}},
+            {
+                "nasc": {
+                    "ano": 1901,
+                    "texto": "12/05/1901, registrado depois de 1950",
+                }
+            },
             {"anos": "nasceu depois de 1900, morreu em 1980"},
         ):
             self.assertFalse(self.situacao(**p)[0], p)
 
     def test_vivo_perde_o_resto_da_ficha(self):
         self.situacao(
-            nasc={"ano": 1950, "lugar": "recife"}, historia=["Mora na rua das Flores."]
+            nasc={"ano": 1950, "lugar": "recife"},
+            historia=["Mora na rua das Flores."],
         )
         self.assertNotIn("rua das Flores", self.monta()[0])
 
@@ -376,7 +413,8 @@ class Vivos(Base):
             [x["vivo"] for x in d["pessoas"][1]["irmaos"]], [True, True, False]
         )
         self.assertEqual(
-            ["nota" in x for x in d["pessoas"][1]["irmaos"]], [False, False, True]
+            ["nota" in x for x in d["pessoas"][1]["irmaos"]],
+            [False, False, True],
         )
 
     def familia_com_tios(self):
@@ -388,7 +426,9 @@ class Vivos(Base):
                         "nome": "Clara Sabiá",
                         "sexo": "F",
                         "vivo": True,
-                        "irmaos": [{"nome": "Breno Sabiá", "sexo": "M", "vivo": True}],
+                        "irmaos": [
+                            {"nome": "Breno Sabiá", "sexo": "M", "vivo": True}
+                        ],
                     },
                     {
                         "pos": 2,
@@ -402,7 +442,9 @@ class Vivos(Base):
                                 "sexo": "F",
                                 "anos": "nasceu em 1950",
                                 "nota": "Mora na rua do Cedro.",
-                                "filhos": [{"nome": "Iara Curió", "sexo": "F"}],
+                                "filhos": [
+                                    {"nome": "Iara Curió", "sexo": "F"}
+                                ],
                             },
                             {
                                 "nome": "Bento Sabiá",
@@ -435,7 +477,8 @@ class Vivos(Base):
             },
         )
         self.assertEqual(
-            (bento["vivo"], bento["anos"], bento["lado"]), (False, "1948 a 1999", "pai")
+            (bento["vivo"], bento["anos"], bento["lado"]),
+            (False, "1948 a 1999", "pai"),
         )
         self.assertNotIn("rua do Cedro", pagina)
         self.assertNotIn("nasc", d["pessoas"][1])
@@ -504,11 +547,25 @@ class Descendentes(Base):
         eu = d["pessoas"][0]
         self.assertEqual(
             eu["conjuge"],
-            [{"nome": "Otávio Curió", "sexo": "M", "nivel": "certo", "vivo": True}],
+            [
+                {
+                    "nome": "Otávio Curió",
+                    "sexo": "M",
+                    "nivel": "certo",
+                    "vivo": True,
+                }
+            ],
         )
         self.assertEqual(
             eu["filhos"],
-            [{"nome": "Lia Curió", "sexo": "F", "nivel": "certo", "vivo": True}],
+            [
+                {
+                    "nome": "Lia Curió",
+                    "sexo": "F",
+                    "nivel": "certo",
+                    "vivo": True,
+                }
+            ],
         )
         self.assertNotIn("05/06/2012", pagina)
 
@@ -524,7 +581,9 @@ class Descendentes(Base):
 
 
 class SemNomes(Base):
-    def troca(self, texto, vivos=None, mortos=("Otávio Jequitibá",), lugares=()):
+    def troca(
+        self, texto, vivos=None, mortos=("Otávio Jequitibá",), lugares=()
+    ):
         return monta.Esconde(
             vivos or {"Clara Sabiá Jequitibá": "F", "Renato Jequitibá": "M"},
             set(mortos),
@@ -534,7 +593,9 @@ class SemNomes(Base):
     def test_textos(self):
         for antes, depois in {
             "A carta está com a Clara.": "A carta está com uma pessoa viva.",
-            "A foto da Clara e do Renato.": "A foto de uma pessoa viva e de uma pessoa viva.",
+            "A foto da Clara e do Renato.": (
+                "A foto de uma pessoa viva e de uma pessoa viva."
+            ),
             "Deu o livro a Renato.": "Deu o livro a uma pessoa viva.",
             "CLARA SABIA JEQUITIBA guardou.": "Pessoa viva guardou.",
             "Clara Jequitibá guardou.": "Pessoa viva guardou.",
@@ -576,7 +637,12 @@ class SemNomes(Base):
         self.grava(
             pessoas={
                 "pessoas": [
-                    {"pos": 1, "nome": "Clara Sabiá", "sexo": "F", "vivo": True},
+                    {
+                        "pos": 1,
+                        "nome": "Clara Sabiá",
+                        "sexo": "F",
+                        "vivo": True,
+                    },
                     {
                         "pos": 2,
                         "nome": "Otávio Sabiá",
@@ -659,7 +725,9 @@ class DadosRuins(Base):
                     7,
                 ]
             },
-            lugares={"lugares": [{"slug": "x", "nome": "X", "lat": "dez", "lon": 1}]},
+            lugares={
+                "lugares": [{"slug": "x", "nome": "X", "lat": "dez", "lon": 1}]
+            },
             historias={
                 "historias": [
                     {
@@ -682,7 +750,9 @@ class DadosRuins(Base):
         self.assertIsNone(d["documentos"][0]["link"])
         self.assertIsNone(d["documentos"][0]["foto"])
         self.assertEqual((conta["lugares"], conta["historias"]), (0, 1))
-        self.assertEqual([b["t"] for b in d["historias"][0]["blocos"]], ["p", "cap"])
+        self.assertEqual(
+            [b["t"] for b in d["historias"][0]["blocos"]], ["p", "cap"]
+        )
         self.assertEqual(d["pessoas"][1]["nivel"], "familia")
         self.assertEqual(d["pessoas"][1]["fatos"][0]["ano"], 1901)
         tudo = "\n".join(avisos)
@@ -707,11 +777,18 @@ class DadosRuins(Base):
 
     def test_json_quebrado(self):
         self.grava(
-            pessoas={"pessoas": [{"pos": 1, "nome": "Clara Sabiá", "vivo": True}]}
+            pessoas={
+                "pessoas": [{"pos": 1, "nome": "Clara Sabiá", "vivo": True}]
+            }
         )
-        (self.dados / "documentos.json").write_text('{"documentos": [', "utf-8")
+        (self.dados / "documentos.json").write_text(
+            '{"documentos": [', "utf-8"
+        )
         self.assertTrue(
-            any("documentos.json: não deu para ler" in a for a in self.monta()[2])
+            any(
+                "documentos.json: não deu para ler" in a
+                for a in self.monta()[2]
+            )
         )
 
     def test_sem_pessoas_para_com_recado(self):
@@ -743,8 +820,12 @@ class DadosRuins(Base):
     def test_sem_sips_avisa_e_segue(self):
         (self.fotos / "a.png").write_bytes(PNG)
         self.grava(
-            pessoas={"pessoas": [{"pos": 1, "nome": "Clara Sabiá", "vivo": True}]},
-            documentos={"documentos": [{"slug": "a", "titulo": "A", "foto": "a.png"}]},
+            pessoas={
+                "pessoas": [{"pos": 1, "nome": "Clara Sabiá", "vivo": True}]
+            },
+            documentos={
+                "documentos": [{"slug": "a", "titulo": "A", "foto": "a.png"}]
+            },
         )
         with (
             patch.object(monta, "TETO", 1000),
@@ -803,7 +884,10 @@ class DadosRuins(Base):
         self.assertEqual(por_pos[6]["outros_nomes"], ["Bento Jatubá"])
         self.assertNotIn("mesmo_que", por_pos[7])
         self.assertTrue(
-            any("mesmo_que aponta para posição que não existe" in a for a in avisos)
+            any(
+                "mesmo_que aponta para posição que não existe" in a
+                for a in avisos
+            )
         )
 
     def test_implexo_de_pessoa_viva_protege_as_duas_posicoes(self):
@@ -811,7 +895,12 @@ class DadosRuins(Base):
             pessoas={
                 "pessoas": [
                     {"pos": 1, "nome": "Clara Sabiá", "vivo": True},
-                    {"pos": 2, "nome": "Renato Jequitibá", "sexo": "M", "vivo": True},
+                    {
+                        "pos": 2,
+                        "nome": "Renato Jequitibá",
+                        "sexo": "M",
+                        "vivo": True,
+                    },
                     {"pos": 3, "nome": "Renato Jequitibá", "mesmo_que": 2},
                 ]
             }
@@ -820,7 +909,8 @@ class DadosRuins(Base):
         self.assertEqual({p["nome"] for p in d["pessoas"]}, {"Pessoa viva"})
 
     def test_implexo_vivo_por_geracao_nao_vaza_primeiro_nome(self):
-        # A1: canônica na geração 3 sem datas (tratada como viva) e ponteiro na geração 4
+        # A1: canônica na geração 3 sem datas (tratada como viva) e ponteiro
+        # na geração 4
         self.grava(
             pessoas={
                 "pessoas": [
@@ -844,7 +934,12 @@ class DadosRuins(Base):
                         "nivel": "provado",
                         "historia": ["Jurema contou isto em casa."],
                     },
-                    {"pos": 5, "nome": "Jurema Curió", "sexo": "F", "nivel": "certo"},
+                    {
+                        "pos": 5,
+                        "nome": "Jurema Curió",
+                        "sexo": "F",
+                        "nivel": "certo",
+                    },
                     {
                         "pos": 6,
                         "nome": "Simão Ipê",
@@ -865,10 +960,15 @@ class DadosRuins(Base):
         por_pos = {p["pos"]: p for p in d["pessoas"]}
         self.assertTrue(por_pos[5]["vivo"])
         self.assertTrue(por_pos[12]["vivo"])
-        self.assertEqual(por_pos[4]["historia"][0], "Pessoa viva contou isto em casa.")
+        self.assertEqual(
+            por_pos[4]["historia"][0], "Pessoa viva contou isto em casa."
+        )
 
-    def test_implexo_inverso_ponteiro_vivo_esconde_canonica_em_geracao_alta(self):
-        # A1 inverso: ponteiro vivo (ou em geração <= 3 sem datas) apontando para canônica em geração >= 4 sem datas
+    def test_implexo_inverso_ponteiro_vivo_esconde_canonica_em_geracao_alta(
+        self,
+    ):
+        # A1 inverso: ponteiro vivo (ou em geração <= 3 sem datas) apontando
+        # para canônica em geração >= 4 sem datas
         for vivo_flag in (True, False):
             ponteiro = {
                 "pos": 5,
@@ -918,7 +1018,9 @@ class DadosRuins(Base):
             self.assertTrue(por_pos[5]["vivo"])
             self.assertTrue(por_pos[12]["vivo"])
 
-    def test_implexo_canonica_com_morte_so_em_fatos_mantem_ponteiro_falecido(self):
+    def test_implexo_canonica_com_morte_so_em_fatos_mantem_ponteiro_falecido(
+        self,
+    ):
         self.grava(
             pessoas={
                 "pessoas": [
@@ -941,7 +1043,9 @@ class DadosRuins(Base):
                         "sexo": "M",
                         "anos": "nasceu em 1940",
                         "nivel": "provado",
-                        "fatos": [{"ano": 2005, "texto": "Morre em Vila do Ipê."}],
+                        "fatos": [
+                            {"ano": 2005, "texto": "Morre em Vila do Ipê."}
+                        ],
                     },
                     {
                         "pos": 6,
@@ -975,7 +1079,12 @@ class DadosRuins(Base):
                         "anos": "1902 a 1980",
                         "nivel": "certo",
                     },
-                    {"pos": 5, "nome": "Jurema Curió", "sexo": "F", "vivo": True},
+                    {
+                        "pos": 5,
+                        "nome": "Jurema Curió",
+                        "sexo": "F",
+                        "vivo": True,
+                    },
                     {
                         "pos": 6,
                         "nome": "Simão Ipê",
@@ -1043,7 +1152,9 @@ class DadosRuins(Base):
             )
         )
 
-    def test_redimensionador_escolhe_fallback_e_ignora_convert_no_windows(self):
+    def test_redimensionador_escolhe_fallback_e_ignora_convert_no_windows(
+        self,
+    ):
         # No Windows, System32\convert.exe é outro programa.
         for plataforma, programas, esperado in (
             ("linux", ("magick",), "magick"),
@@ -1062,8 +1173,12 @@ class DadosRuins(Base):
     def test_nao_avisa_fotos_encolhidas_quando_tamanho_nao_diminuiu(self):
         (self.fotos / "a.png").write_bytes(PNG)
         self.grava(
-            pessoas={"pessoas": [{"pos": 1, "nome": "Clara Sabiá", "vivo": True}]},
-            documentos={"documentos": [{"slug": "a", "titulo": "A", "foto": "a.png"}]},
+            pessoas={
+                "pessoas": [{"pos": 1, "nome": "Clara Sabiá", "vivo": True}]
+            },
+            documentos={
+                "documentos": [{"slug": "a", "titulo": "A", "foto": "a.png"}]
+            },
         )
         imagens = {"a.png": "data:image/png;base64," + "A" * 400}
         with (
