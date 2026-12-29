@@ -11,6 +11,7 @@ Uso:
   python3 grafias.py Menezes
   python3 grafias.py Moraes --duas      (inclui duas trocas ao mesmo tempo)
 """
+
 import argparse
 import itertools
 import re
@@ -65,7 +66,11 @@ def limpo(texto):
         if letra == "ç":
             fora.append("ç")
             continue
-        fora += [c for c in unicodedata.normalize("NFD", letra) if not unicodedata.combining(c)]
+        fora += [
+            c
+            for c in unicodedata.normalize("NFD", letra)
+            if not unicodedata.combining(c)
+        ]
     return "".join(fora)
 
 
@@ -78,7 +83,16 @@ def pedacos(nome):
             if m and m.group():
                 atual = "c" if m.group() == "ç" else m.group()
                 # letra dobrada no começo do nome quase não existe; H que cai (troca vazia) existe
-                saida.append((atual, [t for t in trocas if t != atual and (i or not t or t[:1] != t[1:2])]))
+                saida.append(
+                    (
+                        atual,
+                        [
+                            t
+                            for t in trocas
+                            if t != atual and (i or not t or t[:1] != t[1:2])
+                        ],
+                    )
+                )
                 i = m.end()
                 break
         else:
@@ -89,7 +103,23 @@ def pedacos(nome):
 
 def peso(pedaco):
     """Quanto menor, mais comum é a troca: som de s, i e y, finais em es e ais."""
-    if pedaco in ("s", "ss", "z", "c", "es", "ez", "aes", "ais", "aens", "oes", "oens", "i", "y", "ph", "th"):
+    if pedaco in (
+        "s",
+        "ss",
+        "z",
+        "c",
+        "es",
+        "ez",
+        "aes",
+        "ais",
+        "aens",
+        "oes",
+        "oens",
+        "i",
+        "y",
+        "ph",
+        "th",
+    ):
         return 0
     return 2 if pedaco in ("e", "o", "u") else 1
 
@@ -106,7 +136,11 @@ def variantes(nome, duas=False):
     grupos = [[(i, t)] for _, i, t in uma]
     if duas:
         comuns = [(i, t) for ordem, i, t in uma if ordem == 0]
-        grupos += [list(par) for par in itertools.combinations(comuns, 2) if par[0][0] != par[1][0]]
+        grupos += [
+            list(par)
+            for par in itertools.combinations(comuns, 2)
+            if par[0][0] != par[1][0]
+        ]
     for grupo in grupos:
         novo = list(base)
         for i, t in grupo:
@@ -116,7 +150,9 @@ def variantes(nome, duas=False):
             vistos.add(novo)
             saida.append(novo)
     if base and base[0] in VOGAIS:
-        saida.append("h" + "".join(base))  # "Hermida" por "Ermida": é a mais rara, vai no fim
+        saida.append(
+            "h" + "".join(base)
+        )  # "Hermida" por "Ermida": é a mais rara, vai no fim
     return saida
 
 
@@ -137,7 +173,12 @@ def expressao(nome):
     """Pega o nome certo e qualquer mistura das trocas, em texto sem acento."""
     p = pedacos(nome)
     return ("h?" if p and p[0][0] in VOGAIS else "") + "".join(
-        re.escape(a) if not ts else "(?:" + "|".join(re.escape(x) for x in [a, *ts] if x) + ")" + ("?" if "" in ts else "")
+        re.escape(a)
+        if not ts
+        else "(?:"
+        + "|".join(re.escape(x) for x in [a, *ts] if x)
+        + ")"
+        + ("?" if "" in ts else "")
         for a, ts in p
     )
 
@@ -145,20 +186,31 @@ def expressao(nome):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("nome", nargs="+", help="um ou mais nomes ou sobrenomes")
-    ap.add_argument("--duas", action="store_true", help="inclui duas trocas ao mesmo tempo")
-    ap.add_argument("--max", type=int, default=40, help="quantas grafias mostrar (padrão: 40)")
+    ap.add_argument(
+        "--duas", action="store_true", help="inclui duas trocas ao mesmo tempo"
+    )
+    ap.add_argument(
+        "--max", type=int, default=40, help="quantas grafias mostrar (padrão: 40)"
+    )
     args = ap.parse_args()
     for nome in args.nome:
         v = variantes(nome, args.duas)
         print(f"\n{nome}")
-        print("  Grafias:  " + ", ".join(x.capitalize() for x in v[: args.max]) + (" ..." if len(v) > args.max else ""))
+        print(
+            "  Grafias:  "
+            + ", ".join(x.capitalize() for x in v[: args.max])
+            + (" ..." if len(v) > args.max else "")
+        )
         print("  Curinga:  " + ", ".join(x.capitalize() for x in curingas(nome)))
         print("  Regex:    " + expressao(nome))
-    print("\nTeste também: o sobrenome no lugar do nome, nome parecido no lugar do certo,")
+    print(
+        "\nTeste também: o sobrenome no lugar do nome, nome parecido no lugar do certo,"
+    )
     print("com e sem 'de', 'da', 'dos', e só o primeiro nome com o dos pais.")
 
 
 if __name__ == "__main__":
     from saida import acentos
+
     acentos()
     main()
