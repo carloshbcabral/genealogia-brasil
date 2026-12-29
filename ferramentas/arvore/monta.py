@@ -1,22 +1,18 @@
 #!/usr/bin/env python3
-(
-    """Junta modelo, css, js, dados e fotos em um arquivo HTML só,"""
-    """ que abre sem internet.\n"""
-    """\n"""
-    """Uso:\n"""
-    """  python3 monta.py [pasta_dos_dados] [pasta_das_fotos] """
-    """[saida] [--sem-vivos]\n"""
-    """\n"""
-    """Se faltar um caminho, vale: dados = ./dados, fotos = .."""
-    """/fotos (ao lado da pasta dos dados),\n"""
-    """saida = arvore.html, também ao lado da pasta dos dados. """
-    """Com --sem-vivos, a saída padrão é arvore-sem-vivos.html.\n"""
-    """\n"""
-    """Não altera os dados. O que vier fora do formato é pulado e """
-    """avisado na tela.\n"""
-    """De quem está vivo, só o nome e o sexo entram na página. """
-    """Com --sem-vivos, nem o nome.\n"""
-)
+"""Gera uma árvore genealógica em HTML para consultar sem internet.
+
+O arquivo reúne modelo, estilos, scripts, dados e fotos. A montagem avisa
+quando ignora uma ficha inválida e mantém os dados de origem intactos.
+
+Uso:
+    python3 monta.py [pasta_dos_dados] [pasta_das_fotos] [saida] [--sem-vivos]
+
+Por padrão, o programa lê ./dados e busca a pasta fotos ao lado da pasta
+de dados. Grava arvore.html nesse mesmo diretório, ao lado de dados.
+
+De pessoas vivas, a página mostra apenas nome e sexo. A opção --sem-vivos
+oculta também os nomes e muda a saída padrão para arvore-sem-vivos.html.
+"""
 
 import argparse
 import base64
@@ -112,13 +108,10 @@ def ano_de(v):
 
 
 def nasceu_ate(hoje, ano, *textos):
-    """
-    O último ano em que a pessoa pode ter nascido, para não tratar como
-    morto quem pode estar vivo.
+    """Estima o último ano de nascimento possível para proteger pessoas vivas.
 
-    "Entre 1900 e 1950" vale 1950, e não 1900. "Depois de 1900" não tem
-    limite: vale como se não houvesse data,
-    a não ser que o próprio ano já seja recente.
+    Para "entre 1900 e 1950", usa 1950. Uma data como "depois de 1900" não
+    define limite superior, mas um ano recente já basta para proteger o nome.
     """
     t = next((str(t) for t in textos if ano_de(t)), "")
     if SEM_LIMITE.match(t):
@@ -128,10 +121,7 @@ def nasceu_ate(hoje, ano, *textos):
 
 
 def outra_arvore(v, sem_vivos, avisos):
-    """
-    O link para a segunda página da família, como a do casal que criou e a
-    do casal de sangue. Só vale arquivo da mesma pasta.
-    """
+    """Valida o link para outra árvore da família na mesma pasta."""
     if not v:
         return None
     arq, nome = (
@@ -158,10 +148,7 @@ def ger(pos):
 
 
 def dobra(s: str) -> str:
-    """
-    Tira os acentos sem mudar o número de letras, para achar a mesma palavra
-    escrita de outro jeito.
-    """
+    """Remove acentos sem deslocar as posições das letras no texto."""
     if s.isascii():
         return s
     return "".join(unicodedata.normalize("NFD", c)[0] for c in s)
@@ -219,10 +206,7 @@ def fichas(d, chave, nome, avisos):
 
 
 def tem_morte(texto):
-    """
-    O texto diz que a pessoa morreu? Vale data, "já falecida", "1901 a
-    1980".
-    """
+    """Verifica se o texto traz indícios de óbito."""
     t = str(texto or "")
     faixas = re.sub(
         r"\bcitad[oa]s?\b[^,;.]*", "", t, flags=re.IGNORECASE
@@ -234,18 +218,12 @@ def tem_morte(texto):
 
 
 def parece_viva(p, docs, hoje):
-    """
-    Sem notícia de morte e nova o bastante para estar viva. Devolve o
-    motivo, ou None.
-    """
+    """Retorna o motivo para tratar a pessoa como viva ou None."""
     return parece_viva_grupo([p], docs, hoje)
 
 
 def parece_viva_grupo(membros, docs, hoje):
-    """
-    Decide vivo/morto para uma pessoa e seus ponteiros mesmo_que como um
-    grupo único.
-    """
+    """Avalia juntas as fichas da mesma pessoa ligadas por mesmo_que."""
     posicoes = {m["pos"] for m in membros}
     anos, nascs = [], []
     for p in membros:
@@ -316,9 +294,9 @@ def parece_viva_grupo(membros, docs, hoje):
 
 
 def parente(x, geracao, hoje, tratados):
-    """
-    Irmão, tio, sobrinho ou outro par. Se está vivo, ou pode estar, ficam só
-    o nome, o sexo e o lugar na família.
+    """Filtra a ficha de um parente para exibição na árvore.
+
+    De quem pode estar vivo, conserva apenas nome, sexo e lugar na família.
     """
     x = dict(x)
     t = f"{x.get('anos') or ''} {x.get('nota') or ''}"
@@ -359,13 +337,11 @@ def parente(x, geracao, hoje, tratados):
 
 
 class Esconde:
-    """
-    Troca o nome de quem está vivo por "Pessoa viva" em qualquer texto.
+    """Substitui nos textos os nomes de pessoas vivas por "Pessoa viva".
 
-    Vale o nome inteiro, com ou sem acento, em letra grande ou pequena, e
-    também o primeiro nome sozinho
-    quando nenhum falecido tem o mesmo. O nome de um falecido nunca é
-    cortado no meio.
+    A busca ignora acentos e diferenças entre maiúsculas e minúsculas.
+    Só substitui o primeiro nome isolado se nenhum falecido o compartilhar.
+    Preserva os nomes completos dos falecidos.
     """
 
     ANTES, DEPOIS = r"(?<![^\W\d_])", r"(?![^\W\d_])"
@@ -587,7 +563,21 @@ class Esconde:
 
 
 def monta(dados, fotos, sem_vivos=False, hoje=None):
-    """Lê a pasta dos dados e devolve (html, avisos, conta)."""
+    """Monta uma página independente com os dados e as fotos da família.
+
+    Args:
+        dados: Pasta com os arquivos JSON da árvore.
+        fotos: Pasta das imagens referenciadas nas fichas.
+        sem_vivos: Oculta também os nomes das pessoas possivelmente vivas.
+        hoje: Ano de referência para estimar idades. O padrão é o ano atual.
+
+    Returns:
+        Uma tupla com o HTML, os avisos e as contagens da montagem.
+
+    Raises:
+        SystemExit: Falta a pessoa na posição 1 ou a revisão final detectou
+            nomes de pessoas vivas na versão que deveria ocultá-los.
+    """
     dados, fotos = pathlib.Path(dados), pathlib.Path(fotos)
     hoje = hoje or dt.date.today().year
     avisos = []
@@ -768,10 +758,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
             anota(y)
 
     def dos_lados(p, campos):
-        """
-        Irmãos, pares e outros parentes da ficha, já sem o que não se mostra
-        de quem está vivo.
-        """
+        """Filtra os parentes da ficha conforme as regras de privacidade."""
         pos, tratados = p["pos"], []
         for k in campos:
             ok = [
@@ -1336,10 +1323,7 @@ def monta(dados, fotos, sem_vivos=False, hoje=None):
 
 
 def tira_vivos(esc, pessoas, docs, historias, arqs, avisos):
-    """
-    A versão que pode ser mostrada: sem os nomes, e sem as fotos de papéis
-    que citam gente viva.
-    """
+    """Oculta nomes de vivos e fotos de documentos que os mencionam."""
 
     def parentes(lista_parentes):
         r = []
@@ -1478,9 +1462,9 @@ def mime(b):
 
 
 def redimensionador():
-    """
-    Primeiro programa disponível para reduzir fotos: sips (Mac),
-    magick/convert (ImageMagick) ou ffmpeg.
+    """Localiza o primeiro redimensionador disponível.
+
+    A ordem de preferência é sips, magick, convert e ffmpeg.
     """
     # No Windows, "convert" no PATH costuma ser o utilitário de disco
     # System32\convert.exe.
