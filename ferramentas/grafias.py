@@ -17,7 +17,8 @@ import itertools
 import re
 import unicodedata
 
-# (pedaço, trocas). Vale a primeira linha que casar, então o mais longo vem antes.
+# (pedaço, trocas). Vale a primeira linha que casar, então o mais longo vem
+# antes.
 TROCAS = [
     (r"aens$|aes$|ais$", ["aes", "ais", "aens"]),
     (r"oens$|oes$|oez$", ["oes", "oens", "oez"]),
@@ -56,7 +57,9 @@ TROCAS = [
     (r"h", ["h", ""]),
 ]
 PADROES = tuple((re.compile(padrao), trocas) for padrao, trocas in TROCAS)
-VOGAIS = tuple("aeiouy")  # antes delas o escrivão às vezes põe um H que não existe
+VOGAIS = tuple(
+    "aeiouy"
+)  # antes delas o escrivão às vezes põe um H que não existe
 
 
 def limpo(texto):
@@ -82,7 +85,8 @@ def pedacos(nome):
             m = padrao.match(nome, i)
             if m and m.group():
                 atual = "c" if m.group() == "ç" else m.group()
-                # letra dobrada no começo do nome quase não existe; H que cai (troca vazia) existe
+                # letra dobrada no começo do nome quase não existe; H que
+                # cai (troca vazia) existe
                 saida.append(
                     (
                         atual,
@@ -102,7 +106,9 @@ def pedacos(nome):
 
 
 def peso(pedaco):
-    """Quanto menor, mais comum é a troca: som de s, i e y, finais em es e ais."""
+    """
+    Quanto menor, mais comum é a troca: som de s, i e y, finais em es e ais.
+    """
     if pedaco in (
         "s",
         "ss",
@@ -128,9 +134,14 @@ def variantes(nome, duas=False):
     p = pedacos(nome)
     base = [x for x, _ in p]
     vistos, saida = {"".join(base)}, []
-    # Primeiro a troca mais comum de cada pedaço, depois a segunda mais comum...
+    # Primeiro a troca mais comum de cada pedaço, depois a segunda mais
+    # comum...
     uma = sorted(
-        ((ordem, i, t) for i, (_, ts) in enumerate(p) for ordem, t in enumerate(ts)),
+        (
+            (ordem, i, t)
+            for i, (_, ts) in enumerate(p)
+            for ordem, t in enumerate(ts)
+        ),
         key=lambda x: (x[0] + peso(base[x[1]]), x[1]),
     )
     grupos = [[(i, t)] for _, i, t in uma]
@@ -190,7 +201,10 @@ def main():
         "--duas", action="store_true", help="inclui duas trocas ao mesmo tempo"
     )
     ap.add_argument(
-        "--max", type=int, default=40, help="quantas grafias mostrar (padrão: 40)"
+        "--max",
+        type=int,
+        default=40,
+        help="quantas grafias mostrar (padrão: 40)",
     )
     args = ap.parse_args()
     for nome in args.nome:
@@ -201,10 +215,13 @@ def main():
             + ", ".join(x.capitalize() for x in v[: args.max])
             + (" ..." if len(v) > args.max else "")
         )
-        print("  Curinga:  " + ", ".join(x.capitalize() for x in curingas(nome)))
+        print(
+            "  Curinga:  " + ", ".join(x.capitalize() for x in curingas(nome))
+        )
         print("  Regex:    " + expressao(nome))
     print(
-        "\nTeste também: o sobrenome no lugar do nome, nome parecido no lugar do certo,"
+        "\nTeste também: o sobrenome no lugar do nome, nome "
+        "parecido no lugar do certo,"
     )
     print("com e sem 'de', 'da', 'dos', e só o primeiro nome com o dos pais.")
 
