@@ -15,9 +15,11 @@ Depois da pesquisa, acrescente uma linha ao diário com anotar:
         --como imagem --li "imagens 1 a 30" --falta "31 a 50" \
         --resultado "não achei"
 
-Ao concluir a leitura, repita os dados da busca sem --falta. Se o site
-falhar, registre a mensagem em --resultado, por exemplo "429" ou
-"sessão vencida". A busca ficará marcada para refazer.
+Ao concluir a leitura, repita os dados da busca sem --falta.
+Busca sem número de filme só fecha outra do mesmo --lugar.
+
+Se o site falhar, registre a mensagem em --resultado, por exemplo
+"429" ou "sessão vencida". A busca ficará marcada para refazer.
 
 Use faltando para ver buscas incompletas e resultados negativos sem
 teste de controle. Use placar para comparar os resultados por método e
