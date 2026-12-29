@@ -1,23 +1,19 @@
 #!/usr/bin/env python3
-(
-    """Confere se os links externos dos guias (fontes/ e """
-    """metodos/) ainda abrem.\n"""
-    """\n"""
-    """Faz uma requisição por endereço único, respeitando pausa """
-    """entre chamadas ao\n"""
-    """mesmo domínio, e separa o que está quebrado (404, 410, """
-    """DNS) do que apenas\n"""
-    """recusa robô ou pede verificação humana (403, 429, WAF) ou """
-    """está instável\n"""
-    """(tempo esgotado, erro de certificado SSL, 5xx).\n"""
-    """\n"""
-    """Uso:\n"""
-    """  python3 ferramentas/verificar_links.py\n"""
-    """  python3 ferramentas/verificar_links.py fontes/bahia.md """
-    """fontes/parana.md\n"""
-    """  python3 ferramentas/verificar_links.py --markdown """
-    """--saida relatorio-links.md --falhar-se-quebrado\n"""
-)
+"""Confere se os links externos dos guias (fontes/ e metodos/) ainda abrem.
+
+Agrupa URLs repetidas, respeita a pausa entre consultas ao
+mesmo domínio, e separa o que está quebrado (404, 410, DNS) do que apenas
+recusa robô ou pede verificação humana (403, 429, WAF) ou está instável
+(tempo esgotado, erro de certificado SSL, 5xx).
+
+Uso:
+  python3 ferramentas/verificar_links.py
+  python3 ferramentas/verificar_links.py fontes/bahia.md fontes/parana.md
+  python3 ferramentas/verificar_links.py --markdown --saida relatorio-links.md
+
+Acrescente --falhar-se-quebrado para sinalizar links quebrados na saída
+do programa com um código de erro.
+"""
 
 import argparse
 import concurrent.futures
@@ -62,8 +58,15 @@ UA = (
 
 
 def extrair_urls(arquivos, raiz=RAIZ):
-    """
-    Retorna {url: [lista de arquivos que a citam]} fora de blocos de código.
+    """Agrupa por URL os arquivos que a citam fora de trechos de código.
+
+    Args:
+        arquivos: Caminhos dos documentos a ler em UTF-8.
+        raiz: Diretório de referência para os caminhos relativos.
+
+    Returns:
+        Dicionário de URLs externas e listas de arquivos sem repetições.
+        Para documentos fora da raiz, usa apenas o nome do arquivo.
     """
     raiz = Path(raiz).resolve()
     por_url = {}
@@ -116,10 +119,7 @@ def extrair_urls(arquivos, raiz=RAIZ):
 
 
 def _preparar_url(url):
-    """
-    Converte domínio internacional (IDNA) e acentos em caminho/query para
-    ASCII.
-    """
+    """Codifica o domínio em IDNA e escapa os componentes da URL."""
     p = urllib.parse.urlsplit(url)
     host = p.hostname or ""
     try:
@@ -141,9 +141,15 @@ def _preparar_url(url):
 
 
 def testar_url(url, timeout=12):
-    """
-    Testa uma URL e devolve (situacao, detalhe): ok, bloqueado, quebrado ou
-    instavel.
+    """Consulta o endereço e distingue falhas de acesso de links quebrados.
+
+    Args:
+        url: Endereço HTTP ou HTTPS a consultar.
+        timeout: Limite em segundos para cada tentativa.
+
+    Returns:
+        Par com a situação (ok, bloqueado, quebrado ou instavel) e o
+        detalhe da resposta ou da falha.
     """
     ctx = ssl.create_default_context()
     headers = {
@@ -216,6 +222,7 @@ def _classificar_erro(erro):
 
 
 def arquivos_padrao(raiz=RAIZ):
+    """Lista os guias e arquivos avulsos previstos na verificação."""
     lista = []
     for d in PADRAO_PASTAS:
         pasta = Path(raiz) / d
@@ -237,6 +244,22 @@ def verificar(
     paralelo=8,
     ao_terminar=None,
 ):
+    """Verifica endereços em paralelo sem sobrepor consultas ao mesmo host.
+
+    Args:
+        arquivos: Caminhos dos guias a examinar.
+        timeout: Limite em segundos por tentativa.
+        pausa: Intervalo mínimo em segundos após cada consulta ao host.
+        raiz: Diretório de referência para os nomes no relatório.
+        testador: Função que recebe a URL e timeout e devolve a situação
+            e o detalhe da consulta.
+        paralelo: Número máximo de hosts consultados simultaneamente.
+        ao_terminar: Função opcional que recebe os resultados acumulados
+            em ordem de URL após cada consulta.
+
+    Returns:
+        Lista ordenada por URL com situação, detalhe e arquivos de origem.
+    """
     por_url = extrair_urls(arquivos, raiz=raiz)
     por_host = {}
     for url, onde in sorted(por_url.items()):
@@ -285,6 +308,7 @@ def verificar(
 
 
 def formatar_markdown(resultados):
+    """Gera um relatório Markdown agrupado pela situação dos links."""
     grupos = {
         k: [r for r in resultados if r["situacao"] == k]
         for k in ("quebrado", "instavel", "bloqueado", "ok")
@@ -319,6 +343,11 @@ def formatar_markdown(resultados):
 
 
 def main(argv=None):
+    """Consulta os links e apresenta o relatório solicitado.
+
+    Args:
+        argv: Argumentos sem o nome do programa ou None para usar sys.argv.
+    """
     ap = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
