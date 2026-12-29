@@ -1,36 +1,20 @@
 #!/usr/bin/env python3
-(
-    """Confere o que você descobriu antes de mandar para o repositório.\n"""
-    """\n"""
-    """Lê minha-familia/PARA-O-REPOSITORIO.md, uma ficha por novidade, e """
-    """diz:\n"""
-    """\n"""
-    """  - quais ainda não foram mandadas;\n"""
-    """  - o que falta preencher;\n"""
-    """  - o que já está no repositório (mesmo endereço ou mesmo título),"""
-    """ olhando o projeto de hoje\n"""
-    """    quando há internet, e não só a sua cópia, que pode estar """
-    """velha;\n"""
-    """  - se escapou dado de família: nome da sua lista, código, link """
-    """ou documento.\n"""
-    """\n"""
-    """  ver       mostra as fichas (é o padrão)\n"""
-    """  texto     procura nome da família e dado pessoal em outros """
-    """arquivos,\n"""
-    """            como os que você mudou para o pull request\n"""
-    """  mandada   marca uma ficha como mandada, com o link do pull """
-    """request\n"""
-    """\n"""
-    """Uso:\n"""
-    """  python3 ferramentas/novidades.py\n"""
-    """  python3 ferramentas/novidades.py texto fontes/lista.md """
-    """metodos/01-caminhos.md\n"""
-    """  python3 ferramentas/novidades.py mandada "Livros da """
-    """filarmônica" --link https://...\n"""
-    """\n"""
-    """Não manda nada para lugar nenhum. Quem manda é o Claude, com o """
-    """seu sim (roteiro contribuir).\n"""
-)
+"""Revisa contribuições e procura dados pessoais antes da publicação.
+
+O comando ver lê minha-familia/PARA-O-REPOSITORIO.md. Para cada ficha,
+indica campos incompletos, possíveis duplicatas e dados familiares.
+Quando há conexão, consulta a versão mais recente do repositório.
+
+O comando texto verifica arquivos avulsos. O comando mandada registra
+na ficha o endereço de uma contribuição já enviada.
+
+Uso:
+    python3 ferramentas/novidades.py
+    python3 ferramentas/novidades.py texto fontes/lista.md metodos/guia.md
+    python3 ferramentas/novidades.py mandada "Livros da filarmônica" --link URL
+
+Nenhum desses comandos publica arquivos ou cria um pedido de inclusão.
+"""
 
 import argparse
 import functools
@@ -125,9 +109,7 @@ def chave(texto):
 
 
 def ja_existe(titulo, bloco, repositorio):
-    """
-    Arquivos do repositório que já têm o mesmo endereço ou o mesmo título.
-    """
+    """Localiza arquivos que já contêm o mesmo endereço ou título."""
     meus = {e for e in enderecos(bloco) if "/" in e}
     nome = chave(titulo)
     for arquivo, texto in repositorio.items():
@@ -152,9 +134,9 @@ def pares_da_lista(lista):
 
 
 def _tokens_com_linha(texto):
-    """
-    Extrai tokens (palavra_normalizada, numero_da_linha), juntando
-    hifenização e preservando M.el.
+    """Associa palavras normalizadas às linhas do texto.
+
+    Reúne palavras hifenizadas sem perder abreviações como M.el.
     """
     limpo = (
         texto.replace("º", "o")
@@ -233,9 +215,16 @@ def _casa_palavra(palavra_texto, palavra_lista, prenome=False, rx_cache=None):
 
 
 def ocorrencias_da_familia(texto, pares):
-    """
-    Devolve [(linha, pessoa)] para pares adjacentes (inclusive com grafia,
-    abreviação ou quebra de linha).
+    """Localiza pares de nomes consecutivos, inclusive entre linhas.
+
+    Args:
+        texto: Conteúdo a revisar antes da publicação.
+        pares: Mapa de pares de palavras para pessoas, criado por
+            pares_da_lista.
+
+    Returns:
+        Uma lista de pares de linha e pessoa, incluindo variantes de grafia
+        e abreviações.
     """
     if not pares:
         return []
@@ -280,10 +269,7 @@ def ocorrencias_da_familia(texto, pares):
 
 
 def nomes_da_familia(texto, pares):
-    """
-    Quem da lista aparece com nome e sobrenome, ou com os dois últimos
-    sobrenomes.
-    """
+    """Busca pessoas por nome e sobrenome ou por dois sobrenomes."""
     return [pessoa for _, pessoa in ocorrencias_da_familia(texto, pares)]
 
 
@@ -308,9 +294,14 @@ def repositorio(raiz=RAIZ):
 
 
 def projeto_de_hoje(raiz=RAIZ, projeto=PROJETO):
-    """
-    ({arquivo: texto} do projeto como está hoje, recado). Só lê: não muda
-    nenhum arquivo desta cópia.
+    """Consulta o repositório sem alterar a cópia local.
+
+    Args:
+        raiz: Diretório da cópia local.
+        projeto: Identificador do repositório remoto.
+
+    Returns:
+        Um par com o mapa de arquivos para textos e a mensagem da consulta.
     """
     if not (raiz / ".git").exists():
         return (
