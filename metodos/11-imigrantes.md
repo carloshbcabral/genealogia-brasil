@@ -730,6 +730,12 @@ No Brasil:
 
 *Testado em dezembro de 2026: listas de embarque em dl.ndl.go.jp lidas na imagem; óbitos e casamentos lidos no FamilySearch; no Arquivo Público de São Paulo, só o índice; dos diretórios, só o texto automático. O pedido de koseki não foi testado.* Dica de [Takasss](https://github.com/Takasss), no [PR 56](https://github.com/jotage0410/genealogia-brasil/pull/56).
 
+### Japão: duas grafias de Brasil
+
+No [Arquivo Nacional do Japão](https://www.digital.archives.go.jp/?lang=en), tente `ブラジル` e a grafia antiga `伯剌西爾`. Combine cada uma com `移民` (imigração). Compare o [histórico da imigração ao Brasil](https://www.digital.archives.go.jp/item/644540) com o [documento de 1937](https://www.digital.archives.go.jp/file/5282677). No primeiro, *大正13年* (1924) data o documento e *昭和46年* (1971) indica a transferência ao arquivo. A descrição apresenta um histórico da imigração. Para saber quem viajou, procure a lista de embarque.
+
+Se o texto menciona o dirigente de uma companhia, tente o [repertório biográfico da Universidade de Nagoya](https://jahis.law.nagoya-u.ac.jp/who/). Compare o nome e a profissão com a edição da época. *Location of register* indica onde estava o registro familiar. *Address* traz o endereço, que pode ser outro. O repertório é seletivo e não substitui o *koseki*.
+
 ### Síria e Líbano
 Até o fim da Primeira Guerra Mundial (1918), o território da Síria e do Líbano fazia parte do **Império Otomano**. Por isso, nos registros brasileiros do fim do século 19 e início do 20, quase todo imigrante sírio ou libanês aparece como **"turco"**, **"turco-asiático"** ou **"otomano"**.
 
