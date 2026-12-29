@@ -31,7 +31,9 @@ Se a matrícula menciona “africano livre” e o navio, procure a embarcação 
 
 1. Compare *Liberated Africans* (202 pessoas) com *Registered* (190 registradas). A lista nominal não cobre todo o grupo.
 2. Em *People Details*, abra *View Details*. Anote o identificador da pessoa e o do processo. Há prenomes repetidos na mesma lista.
-3. Em *Archival & Source Data*, siga a referência à viagem no [SlaveVoyages](https://www.slavevoyages.org/). No caso do Cezar, procure a viagem 1723. Compare a cronologia com a matrícula ou o batismo no Brasil antes de juntar duas referências ao mesmo prenome.
+3. Em *Archival & Source Data*, siga a referência à viagem no [SlaveVoyages](https://www.slavevoyages.org/). No caso do Cezar, procure a viagem 1723. Compare as datas com a matrícula ou o batismo no Brasil antes de dizer que é a mesma pessoa.
+
+*Engana* porque o porto da viagem não diz onde a pessoa nasceu. Visto em 29/12/2026: as duas contagens e uma ficha. A página da viagem, não abrimos. Dica de [carloshbcabral](https://github.com/carloshbcabral), no [PR 355](https://github.com/jotage0410/genealogia-brasil/pull/355).
 
 ## O caminho
 1. Suba até 1888 com os papéis comuns: certidões, casamentos e óbitos dos filhos.
