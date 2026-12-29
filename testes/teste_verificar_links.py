@@ -1,3 +1,5 @@
+"""Testa a verificação de links com um servidor local."""
+
 import http.server
 import ssl
 import sys
@@ -17,7 +19,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: object) -> None:  # ty: ignore[missing-override-decorator]
         pass
 
-    def do_HEAD(self):
+    def do_HEAD(self) -> None:
         if self.path == "/ok":
             self.send_response(200)
         elif self.path in ("/so-get", "/com-cdn", "/cloudflare-200"):
@@ -34,7 +36,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(503)
         self.end_headers()
 
-    def do_GET(self):
+    def do_GET(self) -> None:
         if self.path in ("/so-get", "/head-404", "/s%C3%A3o-paulo"):
             self.send_response(200)
             self.end_headers()
@@ -76,7 +78,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 class VerificarLinks(unittest.TestCase):
     @classmethod
     # typing.override só existe a partir do Python 3.12.
-    def setUpClass(cls):  # ty: ignore[missing-override-decorator]
+    def setUpClass(cls) -> None:  # ty: ignore[missing-override-decorator]
         cls.srv = http.server.HTTPServer(("127.0.0.1", 0), _Handler)
         cls.port = cls.srv.server_address[1]
         cls.thread = threading.Thread(
@@ -86,11 +88,11 @@ class VerificarLinks(unittest.TestCase):
 
     @classmethod
     # typing.override só existe a partir do Python 3.12.
-    def tearDownClass(cls):  # ty: ignore[missing-override-decorator]
+    def tearDownClass(cls) -> None:  # ty: ignore[missing-override-decorator]
         cls.srv.shutdown()
         cls.srv.server_close()
 
-    def test_extrair_urls_ignora_codigo_exemplos_e_placeholders(self):
+    def test_extrair_urls_ignora_codigo_exemplos_e_placeholders(self) -> None:
         with tempfile.TemporaryDirectory() as t:
             p = Path(t) / "guia.md"
             p.write_text(
@@ -117,7 +119,7 @@ class VerificarLinks(unittest.TestCase):
                 ],
             )
 
-    def test_classifica_respostas_http_reais(self):
+    def test_classifica_respostas_http_reais(self) -> None:
         base = f"http://127.0.0.1:{self.port}"
         self.assertEqual(
             verificar_links.testar_url(base + "/ok", timeout=5)[0], "ok"
@@ -153,7 +155,9 @@ class VerificarLinks(unittest.TestCase):
             "instavel",
         )
 
-    def test_ssl_e_classificado_como_instavel_e_saida_incremental(self):
+    def test_ssl_e_classificado_como_instavel_e_saida_incremental(
+        self,
+    ) -> None:
         self.assertEqual(
             verificar_links._classificar_erro(
                 urllib.error.URLError(ssl.SSLError("cert"))
@@ -179,7 +183,7 @@ class VerificarLinks(unittest.TestCase):
             self.assertEqual(len(res), 2)
             self.assertEqual(parciais, [1, 2])
 
-    def test_relatorio_markdown(self):
+    def test_relatorio_markdown(self) -> None:
         md = verificar_links.formatar_markdown(
             [
                 {

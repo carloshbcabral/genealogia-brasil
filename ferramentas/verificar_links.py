@@ -15,6 +15,8 @@ Acrescente --falhar-se-quebrado para sinalizar links quebrados na saída
 do programa com um código de erro.
 """
 
+from __future__ import annotations
+
 import argparse
 import concurrent.futures
 import http.client
@@ -28,7 +30,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
+from typing import Protocol, TypedDict
 
 RAIZ = Path(__file__).resolve().parent.parent
 PADRAO_PASTAS = ("fontes", "metodos")
@@ -57,7 +61,24 @@ UA = (
 )
 
 
-def extrair_urls(arquivos, raiz=RAIZ):
+class Resultado(TypedDict):
+    """Registra a resposta de uma consulta e os guias que citam a URL."""
+
+    url: str
+    situacao: str
+    detalhe: str
+    arquivos: list[str]
+
+
+class _Testador(Protocol):
+    def __call__(self, url: str, /, *, timeout: float) -> tuple[str, str]:
+        """Consulta uma URL e devolve a situação e o detalhe da resposta."""
+        ...
+
+
+def extrair_urls(
+    arquivos: Iterable[str | Path], raiz: str | Path = RAIZ
+) -> dict[str, list[str]]:
     """Agrupa por URL os arquivos que a citam fora de trechos de código.
 
     Args:
@@ -69,7 +90,7 @@ def extrair_urls(arquivos, raiz=RAIZ):
         Para documentos fora da raiz, usa apenas o nome do arquivo.
     """
     raiz = Path(raiz).resolve()
-    por_url = {}
+    por_url: dict[str, list[str]] = {}
     for arq in arquivos:
         p = Path(arq)
         texto = p.read_text("utf-8", errors="replace")
@@ -118,7 +139,7 @@ def extrair_urls(arquivos, raiz=RAIZ):
     return por_url
 
 
-def _preparar_url(url):
+def _preparar_url(url: str) -> str:
     """Codifica o domínio em IDNA e escapa os componentes da URL."""
     p = urllib.parse.urlsplit(url)
     host = p.hostname or ""
@@ -127,12 +148,12 @@ def _preparar_url(url):
     except UnicodeError:
         host_ascii = host
     netloc = host_ascii
-    if p.username:
+    if p.username is not None and p.username != "":
         auth = urllib.parse.quote(p.username, safe="")
-        if p.password:
+        if p.password is not None and p.password != "":
             auth += ":" + urllib.parse.quote(p.password, safe="")
         netloc = f"{auth}@{netloc}"
-    if p.port:
+    if p.port is not None and p.port != 0:
         netloc = f"{netloc}:{p.port}"
     path = urllib.parse.quote(p.path, safe="/:@!$&'()*+,;=-._~%")
     query = urllib.parse.quote(p.query, safe="=&/:@!$'()*+,;?-._~%")
@@ -140,7 +161,7 @@ def _preparar_url(url):
     return urllib.parse.urlunsplit((p.scheme, netloc, path, query, fragment))
 
 
-def testar_url(url, timeout=12):
+def testar_url(url: str, timeout: float = 12) -> tuple[str, str]:
     """Consulta o endereço e distingue falhas de acesso de links quebrados.
 
     Args:
@@ -158,7 +179,7 @@ def testar_url(url, timeout=12):
     }
     url_req = _preparar_url(url)
 
-    def tentar(metodo):
+    def tentar(metodo: str) -> tuple[str, str]:
         req = urllib.request.Request(url_req, headers=headers, method=metodo)
         with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
             status = getattr(r, "status", 200)
@@ -201,7 +222,7 @@ def testar_url(url, timeout=12):
         return _classificar_erro(e2)
 
 
-def _classificar_erro(erro):
+def _classificar_erro(erro: Exception) -> tuple[str, str]:
     if isinstance(erro, ssl.SSLError):
         return "instavel", f"SSL: {str(erro)[:80]}"
     if isinstance(erro, urllib.error.URLError):
@@ -221,7 +242,7 @@ def _classificar_erro(erro):
     return "instavel", f"{type(erro).__name__}: {str(erro)[:80]}"
 
 
-def arquivos_padrao(raiz=RAIZ):
+def arquivos_padrao(raiz: str | Path = RAIZ) -> list[Path]:
     """Lista os guias e arquivos avulsos previstos na verificação."""
     lista = []
     for d in PADRAO_PASTAS:
@@ -236,14 +257,14 @@ def arquivos_padrao(raiz=RAIZ):
 
 
 def verificar(
-    arquivos,
-    timeout=12,
-    pausa=0.3,
-    raiz=RAIZ,
-    testador=testar_url,
-    paralelo=8,
-    ao_terminar=None,
-):
+    arquivos: Iterable[str | Path],
+    timeout: float = 12,
+    pausa: float = 0.3,
+    raiz: str | Path = RAIZ,
+    testador: _Testador = testar_url,
+    paralelo: int = 8,
+    ao_terminar: Callable[[list[Resultado]], None] | None = None,
+) -> list[Resultado]:
     """Verifica endereços em paralelo sem sobrepor consultas ao mesmo host.
 
     Args:
@@ -261,15 +282,15 @@ def verificar(
         Lista ordenada por URL com situação, detalhe e arquivos de origem.
     """
     por_url = extrair_urls(arquivos, raiz=raiz)
-    por_host = {}
+    por_host: dict[str, list[tuple[str, list[str]]]] = {}
     for url, onde in sorted(por_url.items()):
         host = (urllib.parse.urlparse(url).hostname or "").lower()
         por_host.setdefault(host, []).append((url, onde))
 
-    resultados = []
+    resultados: list[Resultado] = []
     lock = threading.Lock()
 
-    def rodar_host(itens):
+    def rodar_host(itens: Iterable[tuple[str, list[str]]]) -> None:
         ultimo = None
         for url, onde in itens:
             if pausa > 0 and ultimo is not None:
@@ -278,7 +299,7 @@ def verificar(
                     time.sleep(espera)
             situacao, detalhe = testador(url, timeout=timeout)
             ultimo = time.monotonic()
-            item = {
+            item: Resultado = {
                 "url": url,
                 "situacao": situacao,
                 "detalhe": detalhe,
@@ -307,7 +328,7 @@ def verificar(
     return resultados
 
 
-def formatar_markdown(resultados):
+def formatar_markdown(resultados: Sequence[Resultado]) -> str:
     """Gera um relatório Markdown agrupado pela situação dos links."""
     grupos = {
         k: [r for r in resultados if r["situacao"] == k]
@@ -342,7 +363,7 @@ def formatar_markdown(resultados):
     return "\n".join(linhas)
 
 
-def main(argv=None):
+def main(argv: Sequence[str] | None = None) -> None:
     """Consulta os links e apresenta o relatório solicitado.
 
     Args:
@@ -401,7 +422,7 @@ def main(argv=None):
     )
     saida = Path(args.saida) if args.saida else None
 
-    def formatar(res):
+    def formatar(res: Sequence[Resultado]) -> str:
         if args.json:
             return json.dumps(res, ensure_ascii=False, indent=2) + "\n"
         if args.markdown:
@@ -424,7 +445,7 @@ def main(argv=None):
         )
         return "\n".join(linhas) + "\n"
 
-    def gravar_parcial(res):
+    def gravar_parcial(res: Sequence[Resultado]) -> None:
         if saida:
             tmp = saida.with_name(saida.name + ".tmp")
             tmp.write_text(formatar(res), "utf-8")

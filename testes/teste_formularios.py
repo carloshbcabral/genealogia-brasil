@@ -23,7 +23,7 @@ CAMPOS = {
 }
 
 
-def chaves_estranhas(texto):
+def chaves_estranhas(texto: str) -> list[str]:
     """O que está dentro de { } e o GitHub não aceita como campo."""
     ruins = []
     for dentro in re.findall(r"\{(.*)\}", texto):
@@ -36,7 +36,7 @@ def chaves_estranhas(texto):
 
 
 class Formularios(unittest.TestCase):
-    def test_todo_campo_existe_no_github(self):
+    def test_todo_campo_existe_no_github(self) -> None:
         formularios = sorted(PASTA.glob("[0-9]*.yml"))
         self.assertTrue(formularios)
         for f in formularios:
@@ -44,7 +44,7 @@ class Formularios(unittest.TestCase):
                 chaves_estranhas(f.read_text("utf-8")), [], f.name
             )
 
-    def test_pega_virgula_sem_aspas(self):
+    def test_pega_virgula_sem_aspas(self) -> None:
         self.assertEqual(
             chaves_estranhas(
                 "attributes: { label: O que fazer, passo a passo }"
@@ -65,7 +65,7 @@ class Formularios(unittest.TestCase):
             [],
         )
 
-    def test_link_pronto_usa_campos_que_existem(self):
+    def test_link_pronto_usa_campos_que_existem(self) -> None:
         roteiro = (RAIZ / ".claude/skills/contribuir/SKILL.md").read_text(
             "utf-8"
         )
