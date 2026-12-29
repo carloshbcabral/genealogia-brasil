@@ -40,25 +40,35 @@ class Formularios(unittest.TestCase):
         formularios = sorted(PASTA.glob("[0-9]*.yml"))
         self.assertTrue(formularios)
         for f in formularios:
-            self.assertEqual(chaves_estranhas(f.read_text("utf-8")), [], f.name)
+            self.assertEqual(
+                chaves_estranhas(f.read_text("utf-8")), [], f.name
+            )
 
     def test_pega_virgula_sem_aspas(self):
         self.assertEqual(
-            chaves_estranhas("attributes: { label: O que fazer, passo a passo }"),
+            chaves_estranhas(
+                "attributes: { label: O que fazer, passo a passo }"
+            ),
             ["passo a passo"],
         )
         self.assertEqual(
-            chaves_estranhas('attributes: { label: "O que fazer, passo a passo" }'), []
+            chaves_estranhas(
+                'attributes: { label: "O que fazer, passo a passo" }'
+            ),
+            [],
         )
         self.assertEqual(
             chaves_estranhas(
-                'attributes: { label: Testou?, options: ["Sim, pesquisei", "Não"] }'
+                "attributes: { label: Testou?, options: "
+                '["Sim, pesquisei", "Não"] }'
             ),
             [],
         )
 
     def test_link_pronto_usa_campos_que_existem(self):
-        roteiro = (RAIZ / ".claude/skills/contribuir/SKILL.md").read_text("utf-8")
+        roteiro = (RAIZ / ".claude/skills/contribuir/SKILL.md").read_text(
+            "utf-8"
+        )
         links = re.findall(r"issues/new\?template=([\w.-]+)&([^`]+)`", roteiro)
         self.assertEqual(len(links), 2)
         for arquivo, resto in links:
@@ -69,10 +79,14 @@ class Formularios(unittest.TestCase):
             blocos = re.split(r"(?m)^  - type: ", texto)
             livres = set()
             for bloco in blocos:
-                if "required: true" in bloco and not bloco.startswith("dropdown"):
+                if "required: true" in bloco and not bloco.startswith(
+                    "dropdown"
+                ):
                     campo = re.search(r"id: (\w+)", bloco)
                     if campo is None:
-                        self.fail(f"Campo obrigatório sem identificador em {arquivo}")
+                        self.fail(
+                            f"Campo obrigatório sem identificador em {arquivo}"
+                        )
                     livres.add(campo.group(1))
             self.assertEqual(livres - usados, set(), arquivo)
 

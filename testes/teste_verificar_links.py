@@ -42,11 +42,15 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         elif self.path == "/waf":
             self.send_response(403)
             self.end_headers()
-            self.wfile.write(b"<html><body>Pardon Our Interruption</body></html>")
+            self.wfile.write(
+                b"<html><body>Pardon Our Interruption</body></html>"
+            )
         elif self.path == "/waf-200":
             self.send_response(200)
             self.end_headers()
-            self.wfile.write(b"<html><body>Please verify you are human</body></html>")
+            self.wfile.write(
+                b"<html><body>Please verify you are human</body></html>"
+            )
         elif self.path == "/com-cdn":
             self.send_response(200)
             self.end_headers()
@@ -58,7 +62,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(200)
             self.end_headers()
             self.wfile.write(
-                b"<html><head><title>Attention Required! | Cloudflare</title></head></html>"
+                b"<html><head><title>Attention Required! "
+                b"| Cloudflare</title></head></html>"
             )
         elif self.path == "/erro503":
             self.send_response(503)
@@ -74,7 +79,9 @@ class VerificarLinks(unittest.TestCase):
     def setUpClass(cls):  # ty: ignore[missing-override-decorator]
         cls.srv = http.server.HTTPServer(("127.0.0.1", 0), _Handler)
         cls.port = cls.srv.server_address[1]
-        cls.thread = threading.Thread(target=cls.srv.serve_forever, daemon=True)
+        cls.thread = threading.Thread(
+            target=cls.srv.serve_forever, daemon=True
+        )
         cls.thread.start()
 
     @classmethod
@@ -87,9 +94,14 @@ class VerificarLinks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             p = Path(t) / "guia.md"
             p.write_text(
-                "Veja [bom](https://arquivo.org/ok) e [Recife](https://pt.wikipedia.org/wiki/Recife_(Pernambuco)).\n"
-                "**Em negrito: [este](https://arquivo.org/negrito)** e *[este](https://arquivo.org/italico).*\n"
-                "Exemplo: https://exemplo.com/x e `https://ignorar.org/inline`.\n"
+                "Veja [bom](https://arquivo.org/ok) e "
+                "[Recife](https://pt.wikipedia."
+                "org/wiki/Recife_(Pernambuco)).\n"
+                "**Em negrito: [este](https://arquivo."
+                "org/negrito)** e *[este](https://arquivo."
+                "org/italico).*\n"
+                "Exemplo: https://exemplo.com/x e "
+                "`https://ignorar.org/inline`.\n"
                 "```\nhttps://ignorar.org/bloco\n```\n"
                 "Modelo: https://site.org/?q=NOME\n",
                 "utf-8",
@@ -107,7 +119,9 @@ class VerificarLinks(unittest.TestCase):
 
     def test_classifica_respostas_http_reais(self):
         base = f"http://127.0.0.1:{self.port}"
-        self.assertEqual(verificar_links.testar_url(base + "/ok", timeout=5)[0], "ok")
+        self.assertEqual(
+            verificar_links.testar_url(base + "/ok", timeout=5)[0], "ok"
+        )
         self.assertEqual(
             verificar_links.testar_url(base + "/so-get", timeout=5)[0], "ok"
         )
@@ -118,9 +132,11 @@ class VerificarLinks(unittest.TestCase):
             verificar_links.testar_url(base + "/são-paulo", timeout=5)[0], "ok"
         )
         self.assertEqual(
-            verificar_links.testar_url(base + "/waf", timeout=5)[0], "bloqueado"
+            verificar_links.testar_url(base + "/waf", timeout=5)[0],
+            "bloqueado",
         )
-        # Aviso da Cloudflare é bloqueio; página normal que só carrega um arquivo de lá não é
+        # Aviso da Cloudflare é bloqueio; página normal que só carrega um
+        # arquivo de lá não é
         self.assertEqual(
             verificar_links.testar_url(base + "/cloudflare-200", timeout=5)[0],
             "bloqueado",
@@ -129,10 +145,12 @@ class VerificarLinks(unittest.TestCase):
             verificar_links.testar_url(base + "/com-cdn", timeout=5)[0], "ok"
         )
         self.assertEqual(
-            verificar_links.testar_url(base + "/sumiu", timeout=5)[0], "quebrado"
+            verificar_links.testar_url(base + "/sumiu", timeout=5)[0],
+            "quebrado",
         )
         self.assertEqual(
-            verificar_links.testar_url(base + "/erro503", timeout=5)[0], "instavel"
+            verificar_links.testar_url(base + "/erro503", timeout=5)[0],
+            "instavel",
         )
 
     def test_ssl_e_classificado_como_instavel_e_saida_incremental(self):
@@ -143,7 +161,8 @@ class VerificarLinks(unittest.TestCase):
             "instavel",
         )
         self.assertEqual(
-            verificar_links._classificar_erro(ssl.SSLError("cert"))[0], "instavel"
+            verificar_links._classificar_erro(ssl.SSLError("cert"))[0],
+            "instavel",
         )
         with tempfile.TemporaryDirectory() as t:
             p = Path(t) / "g.md"

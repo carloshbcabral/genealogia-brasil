@@ -26,7 +26,9 @@ class RecadoEscondido(unittest.TestCase):
         self.assertEqual(
             tipos("Família " + chr(0x1F468) + chr(0x200D) + chr(0x1F469)), []
         )
-        self.assertEqual(tipos(chr(0xFEFF) + "dia;onde", "modelos/buscas.csv"), [])
+        self.assertEqual(
+            tipos(chr(0xFEFF) + "dia;onde", "modelos/buscas.csv"), []
+        )
         self.assertEqual(
             tipos("dia;" + chr(0xFEFF) + "onde", "modelos/buscas.csv"),
             ["letra invisível"],
@@ -54,10 +56,13 @@ class RecadoEscondido(unittest.TestCase):
             "[//]" + ": # (recado)",
         ):
             self.assertEqual(
-                tipos("linha um\n" + frase), ["texto escondido na página"], frase
+                tipos("linha um\n" + frase),
+                ["texto escondido na página"],
+                frase,
             )
         self.assertEqual(
-            confere.recado_escondido("a.md", "um\ndois <!" + "-- x -->")[0][0], 2
+            confere.recado_escondido("a.md", "um\ndois <!" + "-- x -->")[0][0],
+            2,
         )
 
     def test_texto_comum_passa(self):
@@ -79,7 +84,9 @@ class RecadoEscondido(unittest.TestCase):
             p = RAIZ / nome
             if p.suffix.lower() in confere.TEXTO:
                 self.assertEqual(
-                    confere.recado_escondido(nome, p.read_text("utf-8")), [], nome
+                    confere.recado_escondido(nome, p.read_text("utf-8")),
+                    [],
+                    nome,
                 )
 
 

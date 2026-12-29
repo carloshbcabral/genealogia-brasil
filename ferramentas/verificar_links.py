@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
-"""Confere se os links externos dos guias (fontes/ e metodos/) ainda abrem.
-
-Faz uma requisição por endereço único, respeitando pausa entre chamadas ao
-mesmo domínio, e separa o que está quebrado (404, 410, DNS) do que apenas
-recusa robô ou pede verificação humana (403, 429, WAF) ou está instável
-(tempo esgotado, erro de certificado SSL, 5xx).
-
-Uso:
-  python3 ferramentas/verificar_links.py
-  python3 ferramentas/verificar_links.py fontes/bahia.md fontes/parana.md
-  python3 ferramentas/verificar_links.py --markdown --saida relatorio-links.md --falhar-se-quebrado
-"""
+(
+    """Confere se os links externos dos guias (fontes/ e """
+    """metodos/) ainda abrem.\n"""
+    """\n"""
+    """Faz uma requisição por endereço único, respeitando pausa """
+    """entre chamadas ao\n"""
+    """mesmo domínio, e separa o que está quebrado (404, 410, """
+    """DNS) do que apenas\n"""
+    """recusa robô ou pede verificação humana (403, 429, WAF) ou """
+    """está instável\n"""
+    """(tempo esgotado, erro de certificado SSL, 5xx).\n"""
+    """\n"""
+    """Uso:\n"""
+    """  python3 ferramentas/verificar_links.py\n"""
+    """  python3 ferramentas/verificar_links.py fontes/bahia.md """
+    """fontes/parana.md\n"""
+    """  python3 ferramentas/verificar_links.py --markdown """
+    """--saida relatorio-links.md --falhar-se-quebrado\n"""
+)
 
 import argparse
 import concurrent.futures
@@ -45,13 +52,19 @@ WAF_MARCAS = (
     "access denied",
     "verify you are human",
 )
-# Página boa também carrega arquivo de cdnjs.cloudflare.com ou o recaptcha de um formulário: endereço não é aviso de bloqueio
+# Página boa também carrega arquivo de cdnjs.cloudflare.com ou o recaptcha
+# de um formulário: endereço não é aviso de bloqueio
 ENDERECOS = re.compile(r"""\b(?:src|href)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""")
-UA = "Mozilla/5.0 (compatible; GenealogiaBrasilLinkCheck/1.0; +https://github.com/jotage0410/genealogia-brasil)"
+UA = (
+    "Mozilla/5.0 (compatible; GenealogiaBrasilLinkCheck/1.0; "
+    "+https://github.com/jotage0410/genealogia-brasil)"
+)
 
 
 def extrair_urls(arquivos, raiz=RAIZ):
-    """Retorna {url: [lista de arquivos que a citam]} fora de blocos de código."""
+    """
+    Retorna {url: [lista de arquivos que a citam]} fora de blocos de código.
+    """
     raiz = Path(raiz).resolve()
     por_url = {}
     for arq in arquivos:
@@ -61,7 +74,9 @@ def extrair_urls(arquivos, raiz=RAIZ):
         sem_codigo = re.sub(r"`[^`\n]+`", "", sem_codigo)
         caminho = p.resolve()
         rel = (
-            caminho.relative_to(raiz).as_posix() if raiz in caminho.parents else p.name
+            caminho.relative_to(raiz).as_posix()
+            if raiz in caminho.parents
+            else p.name
         )
         for m in re.finditer(r"https?://[^\s<>\]\"'`]+", sem_codigo):
             url = m.group()
@@ -101,7 +116,10 @@ def extrair_urls(arquivos, raiz=RAIZ):
 
 
 def _preparar_url(url):
-    """Converte domínio internacional (IDNA) e acentos em caminho/query para ASCII."""
+    """
+    Converte domínio internacional (IDNA) e acentos em caminho/query para
+    ASCII.
+    """
     p = urllib.parse.urlsplit(url)
     host = p.hostname or ""
     try:
@@ -123,9 +141,15 @@ def _preparar_url(url):
 
 
 def testar_url(url, timeout=12):
-    """Testa uma URL e devolve (situacao, detalhe): ok, bloqueado, quebrado ou instavel."""
+    """
+    Testa uma URL e devolve (situacao, detalhe): ok, bloqueado, quebrado ou
+    instavel.
+    """
     ctx = ssl.create_default_context()
-    headers = {"User-Agent": UA, "Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
+    headers = {
+        "User-Agent": UA,
+        "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+    }
     url_req = _preparar_url(url)
 
     def tentar(metodo):
@@ -139,7 +163,10 @@ def testar_url(url, timeout=12):
             )
             corpo = ENDERECOS.sub("", corpo)
             if any(m in corpo for m in WAF_MARCAS):
-                return "bloqueado", f"HTTP {status} (verificação humana ou WAF)"
+                return (
+                    "bloqueado",
+                    f"HTTP {status} (verificação humana ou WAF)",
+                )
             return "ok", f"HTTP {status}"
 
     try:
@@ -244,8 +271,12 @@ def verificar(
         for itens in por_host.values():
             rodar_host(itens)
     else:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=trabalhadores) as ex:
-            futs = [ex.submit(rodar_host, itens) for itens in por_host.values()]
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=trabalhadores
+        ) as ex:
+            futs = [
+                ex.submit(rodar_host, itens) for itens in por_host.values()
+            ]
             for fut in concurrent.futures.as_completed(futs):
                 fut.result()
 
@@ -261,7 +292,13 @@ def formatar_markdown(resultados):
     linhas = [
         "# Conferência de links externos",
         "",
-        f"Total: {len(resultados)} URLs únicas ({len(grupos['ok'])} abrem, {len(grupos['bloqueado'])} bloqueiam robô/pedem verificação, {len(grupos['instavel'])} instáveis, {len(grupos['quebrado'])} quebradas).",
+        (
+            f"Total: {len(resultados)} URLs únicas "
+            f"({len(grupos['ok'])} abrem, "
+            f"{len(grupos['bloqueado'])} bloqueiam robô/pedem "
+            f"verificação, {len(grupos['instavel'])} instáveis, "
+            f"{len(grupos['quebrado'])} quebradas)."
+        ),
         "",
     ]
     for chave, titulo in (
@@ -283,12 +320,16 @@ def formatar_markdown(resultados):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     ap.add_argument(
         "arquivos",
         nargs="*",
-        help="arquivos Markdown a verificar (padrão: fontes/, metodos/, README.md, CONTRIBUTING.md)",
+        help=(
+            "arquivos Markdown a verificar (padrão: fontes/, "
+            "metodos/, README.md, CONTRIBUTING.md)"
+        ),
     )
     ap.add_argument(
         "--timeout",
@@ -308,11 +349,15 @@ def main(argv=None):
         default=8,
         help="quantos domínios diferentes testar ao mesmo tempo (padrão: 8)",
     )
-    ap.add_argument("--saida", help="grava o relatório aos poucos neste arquivo")
+    ap.add_argument(
+        "--saida", help="grava o relatório aos poucos neste arquivo"
+    )
     ap.add_argument(
         "--markdown", action="store_true", help="imprime relatório em Markdown"
     )
-    ap.add_argument("--json", action="store_true", help="imprime resultado em JSON")
+    ap.add_argument(
+        "--json", action="store_true", help="imprime resultado em JSON"
+    )
     ap.add_argument(
         "--falhar-se-quebrado",
         action="store_true",
@@ -320,7 +365,11 @@ def main(argv=None):
     )
     args = ap.parse_args(argv)
 
-    alvos = [Path(a) for a in args.arquivos] if args.arquivos else arquivos_padrao(RAIZ)
+    alvos = (
+        [Path(a) for a in args.arquivos]
+        if args.arquivos
+        else arquivos_padrao(RAIZ)
+    )
     saida = Path(args.saida) if args.saida else None
 
     def formatar(res):
@@ -329,7 +378,10 @@ def main(argv=None):
         if args.markdown:
             return formatar_markdown(res) + "\n"
         linhas = [
-            f"[{r['situacao'].upper()}] {r['url']}  ({r['detalhe']})  -> {', '.join(r['arquivos'])}"
+            (
+                f"[{r['situacao'].upper()}] {r['url']}  "
+                f"({r['detalhe']})  -> {', '.join(r['arquivos'])}"
+            )
             for r in res
             if r["situacao"] != "ok"
         ]
@@ -338,7 +390,8 @@ def main(argv=None):
         bloq = sum(1 for r in res if r["situacao"] == "bloqueado")
         ok = sum(1 for r in res if r["situacao"] == "ok")
         linhas.append(
-            f"\n{len(res)} URLs: {ok} ok, {bloq} bloqueiam robô, {inst} instáveis, {queb} quebradas."
+            f"\n{len(res)} URLs: {ok} ok, {bloq} bloqueiam "
+            f"robô, {inst} instáveis, {queb} quebradas."
         )
         return "\n".join(linhas) + "\n"
 
@@ -363,7 +416,9 @@ def main(argv=None):
         tmp.replace(saida)
     else:
         print(texto, end="")
-    if args.falhar_se_quebrado and any(r["situacao"] == "quebrado" for r in resultados):
+    if args.falhar_se_quebrado and any(
+        r["situacao"] == "quebrado" for r in resultados
+    ):
         sys.exit(1)
 
 
