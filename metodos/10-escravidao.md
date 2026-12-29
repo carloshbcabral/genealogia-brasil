@@ -25,6 +25,14 @@ Em 14 de dezembro de 1890, um despacho de Rui Barbosa mandou destruir os papéis
 
 Bases abertas: [Slave Societies Digital Archive](https://archive.slavesocieties.org/?collection=brazil), com livros de igreja do Brasil, e [Slave Voyages](https://www.slavevoyages.org), sobre as viagens. O Acervo Judiciário do [Arquivo Nacional](https://www.gov.br/arquivonacional/pt-br/servicos/bases-de-dados/bases) tem uma coleção "Escravos".
 
+## Africanos livres no Rio de Janeiro
+
+Se a matrícula menciona “africano livre” e o navio, procure a embarcação no [Liberated Africans](https://liberatedafricans.org/). No [caso do Cezar](https://liberatedafricans.org/databases/event_details.php?EventUI=%22LA-E-3112%22), abra *Trial*. A Comissão Mista do Rio de Janeiro deu a sentença em 26 de maio de 1838. Essa é a data do julgamento.
+
+1. Compare *Liberated Africans* (202 pessoas) com *Registered* (190 registradas). A lista nominal não cobre todo o grupo.
+2. Em *People Details*, abra *View Details*. Anote o identificador da pessoa e o do processo. Há prenomes repetidos na mesma lista.
+3. Em *Archival & Source Data*, siga a referência à viagem no [SlaveVoyages](https://www.slavevoyages.org/). No caso do Cezar, procure a viagem 1723. Compare a cronologia com a matrícula ou o batismo no Brasil antes de juntar duas referências ao mesmo prenome.
+
 ## O caminho
 1. Suba até 1888 com os papéis comuns: certidões, casamentos e óbitos dos filhos.
 2. Leia todos os papéis da geração que viveu nessa época. "Liberto", "forro", padrinho sem sobrenome, avó só com o primeiro nome: tudo é pista.
