@@ -12,10 +12,12 @@ Exemplo:
         main()
 """
 
+from __future__ import annotations
+
 import sys
 
 
-def acentos():
+def acentos() -> None:
     """Configura a saída padrão e a de erros para usar UTF-8.
 
     Mantém os canais que não oferecem o método reconfigure.
