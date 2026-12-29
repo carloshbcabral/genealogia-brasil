@@ -10,10 +10,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
+import nomes
+import novidades
+
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RAIZ / "ferramentas"))
-import nomes  # noqa: E402
-import novidades  # noqa: E402
 
 FICHAS = """# Para dividir
 

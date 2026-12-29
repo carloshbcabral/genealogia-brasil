@@ -133,7 +133,7 @@ def ja_existe(
 
 def pares_da_lista(lista: Iterable[dict[str, str]]) -> Pares:
     """{(nome, sobrenome): pessoa} para cada forma de cada nome da lista."""
-    pares = {}
+    pares: Pares = {}
     for pessoa in lista:
         for forma in [pessoa["nome"], *nomes.partes(pessoa["outras_formas"])]:
             p = nomes.palavras(forma)
@@ -206,13 +206,10 @@ def _casa_palavra(
 ) -> bool:
     if palavra_texto == palavra_lista:
         return True
-    if prenome and palavra_lista in nomes.GRUPO:
-        if palavra_texto in nomes.PRENOMES[nomes.GRUPO[palavra_lista]]:
+    if prenome and (grupo := nomes.GRUPO.get(palavra_lista)) is not None:
+        if palavra_texto in nomes.PRENOMES[grupo]:
             return True
-        if (
-            palavra_texto in nomes.GRUPO
-            and nomes.GRUPO[palavra_texto] != nomes.GRUPO[palavra_lista]
-        ):
+        if nomes.GRUPO.get(palavra_texto, grupo) != grupo:
             return False
     if (
         len(palavra_lista) > 3
