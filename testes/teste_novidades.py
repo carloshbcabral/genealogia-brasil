@@ -48,21 +48,29 @@ class Novidades(unittest.TestCase):
     def test_repeticoes_preservam_linha_e_prioridade_do_par_exato(self):
         pares = {("bento", "silva"): "A", ("bento", "sylva"): "B"}
         texto = "Bento Sylva\nBento Souza\nBento Silva\nBento Sylva"
-        self.assertEqual(novidades.ocorrencias_da_familia(texto, pares), [(1, "B"), (3, "A"), (4, "B")])
+        self.assertEqual(
+            novidades.ocorrencias_da_familia(texto, pares),
+            [(1, "B"), (3, "A"), (4, "B")],
+        )
         self.assertTrue(novidades._casa_palavra("sylva", "silva"))
 
-
-    def setUp(self):
+    # typing.override só está disponível a partir do Python 3.12.
+    def setUp(self):  # ty: ignore[missing-override-decorator]
         pasta = tempfile.TemporaryDirectory()
         self.addCleanup(pasta.cleanup)
         self.casa = Path(pasta.name)
         self.fichas = self.casa / "PARA.md"
         self.fichas.write_text(FICHAS, "utf-8")
         self.lista = self.casa / "nomes.csv"
-        nomes.gravar([
-            nomes.linha("Capitão Bento de Souza Jatobá", outras_formas="Bento Jathobá"),
-            nomes.linha("Rita Curió"),
-        ], self.lista)
+        nomes.gravar(
+            [
+                nomes.linha(
+                    "Capitão Bento de Souza Jatobá", outras_formas="Bento Jathobá"
+                ),
+                nomes.linha("Rita Curió"),
+            ],
+            self.lista,
+        )
         for d in novidades.ONDE:
             (self.casa / d).mkdir(parents=True)
         self.guia = self.casa / "fontes" / "bahia.md"
@@ -70,7 +78,16 @@ class Novidades(unittest.TestCase):
 
     def roda(self, *args):
         saida, velho = io.StringIO(), sys.argv
-        sys.argv = ["x", "--fichas", str(self.fichas), "--lista", str(self.lista), "--raiz", str(self.casa), *map(str, args)]
+        sys.argv = [
+            "x",
+            "--fichas",
+            str(self.fichas),
+            "--lista",
+            str(self.lista),
+            "--raiz",
+            str(self.casa),
+            *map(str, args),
+        ]
         codigo = 0
         try:
             with contextlib.redirect_stdout(saida):
@@ -91,7 +108,10 @@ class Novidades(unittest.TestCase):
         self.assertRegex(s, r"Ler a margem primeiro  \[método\]\n  falta: Testei")
 
     def test_so_o_titulo_nao_basta(self):
-        for tipo, campos in (("método", novidades.CAMPOS["método"]), ("arquivo", novidades.CAMPOS[""])):
+        for tipo, campos in (
+            ("método", novidades.CAMPOS["método"]),
+            ("arquivo", novidades.CAMPOS[""]),
+        ):
             self.fichas.write_text(f"## Filtrar por lugar\n- Tipo: {tipo}\n", "utf-8")
             s = self.roda()[1]
             self.assertIn("falta: " + ", ".join(campos), s)
@@ -101,14 +121,32 @@ class Novidades(unittest.TestCase):
         self.assertIn("2 para mandar", self.roda()[1])
 
     def test_avisa_quando_ja_existe(self):
-        self.guia.write_text("Veja [aqui](http://www.exemplo.com/filarmonica/).\n", "utf-8")
-        self.assertIn("já está em fontes/bahia.md (endereço exemplo.com/filarmonica)", self.roda()[1])
+        self.guia.write_text(
+            "Veja [aqui](http://www.exemplo.com/filarmonica/).\n", "utf-8"
+        )
+        self.assertIn(
+            "já está em fontes/bahia.md (endereço exemplo.com/filarmonica)",
+            self.roda()[1],
+        )
         self.guia.write_text("- **Ler a MARGEM primeiro**: sempre.\n", "utf-8")
         self.assertIn("já está em fontes/bahia.md (mesmo título)", self.roda()[1])
 
     def test_compara_com_o_projeto_de_hoje(self):
         def git(onde, *args):
-            subprocess.run(["git", "-C", str(onde), "-c", "user.name=x", "-c", "user.email=x@users.noreply.github.com", *args], check=True, capture_output=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(onde),
+                    "-c",
+                    "user.name=x",
+                    "-c",
+                    "user.email=x@users.noreply.github.com",
+                    *args,
+                ],
+                check=True,
+                capture_output=True,
+            )
 
         projeto = self.casa / "projeto"
         (projeto / "fontes").mkdir(parents=True)
@@ -122,14 +160,23 @@ class Novidades(unittest.TestCase):
         self.assertNotIn("atrás", em_dia)
         self.assertNotIn("já está em", em_dia)
 
-        (projeto / "fontes" / "bahia.md").write_text("# Bahia\n\nhttps://exemplo.com/filarmonica\n", "utf-8")
+        (projeto / "fontes" / "bahia.md").write_text(
+            "# Bahia\n\nhttps://exemplo.com/filarmonica\n", "utf-8"
+        )
         git(projeto, "commit", "-qam", "outra pessoa mandou antes")
         velha = self.roda("--raiz", copia, "--projeto", projeto)[1]
         self.assertIn("1 mudança atrás", velha)
-        self.assertIn("já está em fontes/bahia.md (endereço exemplo.com/filarmonica)", velha)
-        self.assertEqual((copia / "fontes" / "bahia.md").read_text("utf-8"), "# Bahia\n")
+        self.assertIn(
+            "já está em fontes/bahia.md (endereço exemplo.com/filarmonica)", velha
+        )
+        self.assertEqual(
+            (copia / "fontes" / "bahia.md").read_text("utf-8"), "# Bahia\n"
+        )
 
-        self.assertIn("Comparei só com esta cópia", self.roda("--raiz", copia, "--projeto", self.casa / "sumiu")[1])
+        self.assertIn(
+            "Comparei só com esta cópia",
+            self.roda("--raiz", copia, "--projeto", self.casa / "sumiu")[1],
+        )
         self.assertIn("não tem git", self.roda()[1])
 
     def test_pega_nome_da_familia(self):
@@ -142,7 +189,9 @@ class Novidades(unittest.TestCase):
             "o padre B.to Jatubá",
             "Rita\nCurió apareceu",
         ):
-            self.fichas.write_text(FICHAS.replace("sócios, 1890", frase + ", 1890"), "utf-8")
+            self.fichas.write_text(
+                FICHAS.replace("sócios, 1890", frase + ", 1890"), "utf-8"
+            )
             codigo, s = self.roda()
             self.assertEqual(codigo, 1, frase)
             self.assertIn("OLHE ANTES: pode ser da sua família", s, frase)
@@ -152,26 +201,38 @@ class Novidades(unittest.TestCase):
         codigo, s = self.roda("texto", self.guia)
         self.assertEqual(codigo, 1)
         self.assertIn("bahia.md:3: pode ser da sua família: Rita Curió", s)
-        self.assertIn("bahia.md:4: pode ser da sua família: Capitão Bento de Souza Jatobá", s)
+        self.assertIn(
+            "bahia.md:4: pode ser da sua família: Capitão Bento de Souza Jatobá", s
+        )
 
     def test_texto_pega_nome_partido_por_hifen(self):
-        self.guia.write_text("# Bahia\n\nNa lista estava Bento Jato-\nbá e Rita Curió no livro 2.\n", "utf-8")
+        self.guia.write_text(
+            "# Bahia\n\nNa lista estava Bento Jato-\nbá e Rita Curió no livro 2.\n",
+            "utf-8",
+        )
         codigo, s = self.roda("texto", self.guia)
         self.assertEqual(codigo, 1)
-        self.assertIn("bahia.md:3: pode ser da sua família: Capitão Bento de Souza Jatobá", s)
+        self.assertIn(
+            "bahia.md:3: pode ser da sua família: Capitão Bento de Souza Jatobá", s
+        )
         self.assertIn("bahia.md:4: pode ser da sua família: Rita Curió", s)
 
     def test_hifen_nao_descarta_resto_da_linha_seguinte(self):
-        self.guia.write_text("Vinha de lon-\nge, a senhora Rita Curió morava ali.\n", "utf-8")
+        self.guia.write_text(
+            "Vinha de lon-\nge, a senhora Rita Curió morava ali.\n", "utf-8"
+        )
         codigo, s = self.roda("texto", self.guia)
         self.assertEqual(codigo, 1)
         self.assertIn("bahia.md:2: pode ser da sua família: Rita Curió", s)
 
     def test_hifen_como_traco_e_sobrenome_composto_partido(self):
-        nomes.gravar([
-            nomes.linha("Ana Imbuia"),
-            nomes.linha("Firmina Bem-te-vi"),
-        ], self.lista)
+        nomes.gravar(
+            [
+                nomes.linha("Ana Imbuia"),
+                nomes.linha("Firmina Bem-te-vi"),
+            ],
+            self.lista,
+        )
         for texto, linha_esp, quem in (
             ("Livro de 1850-\nAna Imbuia, batizada\n", 2, "Ana Imbuia"),
             ("Madrinha-\nAna Imbuia\n", 2, "Ana Imbuia"),
@@ -180,10 +241,17 @@ class Novidades(unittest.TestCase):
             self.guia.write_text(texto, "utf-8")
             codigo, s = self.roda("texto", self.guia)
             self.assertEqual(codigo, 1, texto)
-            self.assertIn(f"bahia.md:{linha_esp}: pode ser da sua família: {quem}", s, texto)
+            self.assertIn(
+                f"bahia.md:{linha_esp}: pode ser da sua família: {quem}", s, texto
+            )
 
     def test_nome_solto_nao_alarma(self):
-        self.fichas.write_text(FICHAS.replace("sócios, 1890", "rua São Bento, Santa Rita, árvore jatobá, 1890"), "utf-8")
+        self.fichas.write_text(
+            FICHAS.replace(
+                "sócios, 1890", "rua São Bento, Santa Rita, árvore jatobá, 1890"
+            ),
+            "utf-8",
+        )
         self.assertEqual(self.roda()[0], 0)
 
     def test_texto_olha_outros_arquivos(self):
@@ -195,13 +263,27 @@ class Novidades(unittest.TestCase):
         self.assertEqual(self.roda("texto", self.guia)[0], 0)
 
     def test_mandada_muda_so_a_ficha_certa(self):
-        self.assertEqual(self.roda("mandada", "livros da filarmonica", "--link", "https://exemplo.com/2")[0], 0)
-        self.assertEqual(self.roda("mandada", "Ler a margem primeiro", "--link", "https://exemplo.com/3")[0], 0)
+        self.assertEqual(
+            self.roda(
+                "mandada", "livros da filarmonica", "--link", "https://exemplo.com/2"
+            )[0],
+            0,
+        )
+        self.assertEqual(
+            self.roda(
+                "mandada", "Ler a margem primeiro", "--link", "https://exemplo.com/3"
+            )[0],
+            0,
+        )
         t = self.fichas.read_text("utf-8")
         self.assertIn("- Situação: mandada, https://exemplo.com/2\n\n## Ler", t)
-        self.assertIn("- Situação: mandada, https://exemplo.com/3\n\n## Coisa antiga", t)
+        self.assertIn(
+            "- Situação: mandada, https://exemplo.com/3\n\n## Coisa antiga", t
+        )
         self.assertIn("mandada, https://exemplo.com/1", t)
-        self.assertIn("## exemplo: Livro de sócios\n- Tipo: arquivo\n- Endereço: não conta\n", t)
+        self.assertIn(
+            "## exemplo: Livro de sócios\n- Tipo: arquivo\n- Endereço: não conta\n", t
+        )
         self.assertIn("Nada novo", self.roda()[1])
         self.assertEqual(self.roda("mandada", "não existe", "--link", "x")[0], 1)
 
