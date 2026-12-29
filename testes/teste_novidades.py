@@ -65,7 +65,8 @@ class Novidades(unittest.TestCase):
         nomes.gravar(
             [
                 nomes.linha(
-                    "Capitão Bento de Souza Jatobá", outras_formas="Bento Jathobá"
+                    "Capitão Bento de Souza Jatobá",
+                    outras_formas="Bento Jathobá",
                 ),
                 nomes.linha("Rita Curió"),
             ],
@@ -105,14 +106,18 @@ class Novidades(unittest.TestCase):
         self.assertNotIn("exemplo", s)
         self.assertNotIn("Coisa antiga", s)
         self.assertRegex(s, r"Livros da filarmônica  \[arquivo\]\n  pronta")
-        self.assertRegex(s, r"Ler a margem primeiro  \[método\]\n  falta: Testei")
+        self.assertRegex(
+            s, r"Ler a margem primeiro  \[método\]\n  falta: Testei"
+        )
 
     def test_so_o_titulo_nao_basta(self):
         for tipo, campos in (
             ("método", novidades.CAMPOS["método"]),
             ("arquivo", novidades.CAMPOS[""]),
         ):
-            self.fichas.write_text(f"## Filtrar por lugar\n- Tipo: {tipo}\n", "utf-8")
+            self.fichas.write_text(
+                f"## Filtrar por lugar\n- Tipo: {tipo}\n", "utf-8"
+            )
             s = self.roda()[1]
             self.assertIn("falta: " + ", ".join(campos), s)
             self.assertNotIn("pronta", s)
@@ -129,7 +134,9 @@ class Novidades(unittest.TestCase):
             self.roda()[1],
         )
         self.guia.write_text("- **Ler a MARGEM primeiro**: sempre.\n", "utf-8")
-        self.assertIn("já está em fontes/bahia.md (mesmo título)", self.roda()[1])
+        self.assertIn(
+            "já está em fontes/bahia.md (mesmo título)", self.roda()[1]
+        )
 
     def test_compara_com_o_projeto_de_hoje(self):
         def git(onde, *args):
@@ -167,7 +174,8 @@ class Novidades(unittest.TestCase):
         velha = self.roda("--raiz", copia, "--projeto", projeto)[1]
         self.assertIn("1 mudança atrás", velha)
         self.assertIn(
-            "já está em fontes/bahia.md (endereço exemplo.com/filarmonica)", velha
+            "já está em fontes/bahia.md (endereço exemplo.com/filarmonica)",
+            velha,
         )
         self.assertEqual(
             (copia / "fontes" / "bahia.md").read_text("utf-8"), "# Bahia\n"
@@ -197,23 +205,36 @@ class Novidades(unittest.TestCase):
             self.assertIn("OLHE ANTES: pode ser da sua família", s, frase)
 
     def test_texto_pega_quebra_de_linha_e_grafia(self):
-        self.guia.write_text("# Bahia\n\nVimos Rita\nCurio e B.to Jatubá\n", "utf-8")
+        self.guia.write_text(
+            "# Bahia\n\nVimos Rita\nCurio e B.to Jatubá\n", "utf-8"
+        )
         codigo, s = self.roda("texto", self.guia)
         self.assertEqual(codigo, 1)
         self.assertIn("bahia.md:3: pode ser da sua família: Rita Curió", s)
         self.assertIn(
-            "bahia.md:4: pode ser da sua família: Capitão Bento de Souza Jatobá", s
+            (
+                "bahia.md:4: pode ser da sua família: Capitão "
+                "Bento de Souza Jatobá"
+            ),
+            s,
         )
 
     def test_texto_pega_nome_partido_por_hifen(self):
         self.guia.write_text(
-            "# Bahia\n\nNa lista estava Bento Jato-\nbá e Rita Curió no livro 2.\n",
+            (
+                "# Bahia\n\nNa lista estava Bento Jato-\nbá e "
+                "Rita Curió no livro 2.\n"
+            ),
             "utf-8",
         )
         codigo, s = self.roda("texto", self.guia)
         self.assertEqual(codigo, 1)
         self.assertIn(
-            "bahia.md:3: pode ser da sua família: Capitão Bento de Souza Jatobá", s
+            (
+                "bahia.md:3: pode ser da sua família: Capitão "
+                "Bento de Souza Jatobá"
+            ),
+            s,
         )
         self.assertIn("bahia.md:4: pode ser da sua família: Rita Curió", s)
 
@@ -236,19 +257,26 @@ class Novidades(unittest.TestCase):
         for texto, linha_esp, quem in (
             ("Livro de 1850-\nAna Imbuia, batizada\n", 2, "Ana Imbuia"),
             ("Madrinha-\nAna Imbuia\n", 2, "Ana Imbuia"),
-            ("Aparece Firmina Bem-\nte-vi no livro.\n", 1, "Firmina Bem-te-vi"),
+            (
+                "Aparece Firmina Bem-\nte-vi no livro.\n",
+                1,
+                "Firmina Bem-te-vi",
+            ),
         ):
             self.guia.write_text(texto, "utf-8")
             codigo, s = self.roda("texto", self.guia)
             self.assertEqual(codigo, 1, texto)
             self.assertIn(
-                f"bahia.md:{linha_esp}: pode ser da sua família: {quem}", s, texto
+                f"bahia.md:{linha_esp}: pode ser da sua família: {quem}",
+                s,
+                texto,
             )
 
     def test_nome_solto_nao_alarma(self):
         self.fichas.write_text(
             FICHAS.replace(
-                "sócios, 1890", "rua São Bento, Santa Rita, árvore jatobá, 1890"
+                "sócios, 1890",
+                "rua São Bento, Santa Rita, árvore jatobá, 1890",
             ),
             "utf-8",
         )
@@ -265,27 +293,41 @@ class Novidades(unittest.TestCase):
     def test_mandada_muda_so_a_ficha_certa(self):
         self.assertEqual(
             self.roda(
-                "mandada", "livros da filarmonica", "--link", "https://exemplo.com/2"
+                "mandada",
+                "livros da filarmonica",
+                "--link",
+                "https://exemplo.com/2",
             )[0],
             0,
         )
         self.assertEqual(
             self.roda(
-                "mandada", "Ler a margem primeiro", "--link", "https://exemplo.com/3"
+                "mandada",
+                "Ler a margem primeiro",
+                "--link",
+                "https://exemplo.com/3",
             )[0],
             0,
         )
         t = self.fichas.read_text("utf-8")
-        self.assertIn("- Situação: mandada, https://exemplo.com/2\n\n## Ler", t)
+        self.assertIn(
+            "- Situação: mandada, https://exemplo.com/2\n\n## Ler", t
+        )
         self.assertIn(
             "- Situação: mandada, https://exemplo.com/3\n\n## Coisa antiga", t
         )
         self.assertIn("mandada, https://exemplo.com/1", t)
         self.assertIn(
-            "## exemplo: Livro de sócios\n- Tipo: arquivo\n- Endereço: não conta\n", t
+            (
+                "## exemplo: Livro de sócios\n- Tipo: "
+                "arquivo\n- Endereço: não conta\n"
+            ),
+            t,
         )
         self.assertIn("Nada novo", self.roda()[1])
-        self.assertEqual(self.roda("mandada", "não existe", "--link", "x")[0], 1)
+        self.assertEqual(
+            self.roda("mandada", "não existe", "--link", "x")[0], 1
+        )
 
     def test_sem_lista_e_sem_fichas_avisa(self):
         self.lista.unlink()
@@ -294,9 +336,13 @@ class Novidades(unittest.TestCase):
         self.assertIn("Ainda não há", self.roda()[1])
 
     def test_modelo_nao_conta_como_novidade(self):
-        modelo = (RAIZ / "modelos" / "PARA-O-REPOSITORIO.md").read_text("utf-8")
+        modelo = (RAIZ / "modelos" / "PARA-O-REPOSITORIO.md").read_text(
+            "utf-8"
+        )
         self.assertEqual(novidades.fichas(modelo), [])
-        for _, campos, _ in novidades.fichas(modelo.replace("## exemplo: ", "## ")):
+        for _, campos, _ in novidades.fichas(
+            modelo.replace("## exemplo: ", "## ")
+        ):
             self.assertEqual(novidades.faltam(campos), [])
 
 
