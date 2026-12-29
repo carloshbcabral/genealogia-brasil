@@ -3,13 +3,24 @@
 Vírgula sem aspas dentro de { } vira um campo que não existe. O GitHub recusa o
 formulário inteiro, e o link pronto abre uma issue em branco, só com o título.
 """
+
 import re
 import unittest
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 PASTA = RAIZ / ".github" / "ISSUE_TEMPLATE"
-CAMPOS = {"label", "description", "placeholder", "value", "options", "required", "render", "multiple", "default"}
+CAMPOS = {
+    "label",
+    "description",
+    "placeholder",
+    "value",
+    "options",
+    "required",
+    "render",
+    "multiple",
+    "default",
+}
 
 
 def chaves_estranhas(texto):
@@ -32,9 +43,19 @@ class Formularios(unittest.TestCase):
             self.assertEqual(chaves_estranhas(f.read_text("utf-8")), [], f.name)
 
     def test_pega_virgula_sem_aspas(self):
-        self.assertEqual(chaves_estranhas("attributes: { label: O que fazer, passo a passo }"), ["passo a passo"])
-        self.assertEqual(chaves_estranhas('attributes: { label: "O que fazer, passo a passo" }'), [])
-        self.assertEqual(chaves_estranhas('attributes: { label: Testou?, options: ["Sim, pesquisei", "Não"] }'), [])
+        self.assertEqual(
+            chaves_estranhas("attributes: { label: O que fazer, passo a passo }"),
+            ["passo a passo"],
+        )
+        self.assertEqual(
+            chaves_estranhas('attributes: { label: "O que fazer, passo a passo" }'), []
+        )
+        self.assertEqual(
+            chaves_estranhas(
+                'attributes: { label: Testou?, options: ["Sim, pesquisei", "Não"] }'
+            ),
+            [],
+        )
 
     def test_link_pronto_usa_campos_que_existem(self):
         roteiro = (RAIZ / ".claude/skills/contribuir/SKILL.md").read_text("utf-8")
@@ -46,8 +67,13 @@ class Formularios(unittest.TestCase):
             usados = set(re.findall(r"(\w+)=", resto)) - {"title"}
             self.assertEqual(usados - ids, set(), arquivo)
             blocos = re.split(r"(?m)^  - type: ", texto)
-            livres = {m.group(1) for b in blocos if "required: true" in b and not b.startswith("dropdown")
-                      for m in [re.search(r"id: (\w+)", b)]}
+            livres = set()
+            for bloco in blocos:
+                if "required: true" in bloco and not bloco.startswith("dropdown"):
+                    campo = re.search(r"id: (\w+)", bloco)
+                    if campo is None:
+                        self.fail(f"Campo obrigatório sem identificador em {arquivo}")
+                    livres.add(campo.group(1))
             self.assertEqual(livres - usados, set(), arquivo)
 
 
