@@ -597,7 +597,7 @@ Uma certidão brasileira diz a cidade e a profissão do imigrante? O anuário de
 
 **Exemplo inventado.** Bento Jatobá era padeiro. Procure *Bäcker* no ano anterior à viagem, anote o endereço e confira quem aparece ali no ano seguinte. Morar junto não demonstra parentesco.
 
-**Controle em 29/12/2026.** No [anuário de Schwäbisch Hall de 1938](https://adressbuecher.genealogy.net/search?bookId=e89a9fd3-0236-4548-93b6-ea3f17384036), *Bäcker* trouxe 33 entradas sem código e 28 com a [povoação](https://gov.genealogy.net/item/show/SCHALLJN49UC). O código do *Dekanat* de mesmo nome deu zero. Consulta gratuita, sem login ou código de verificação no teste.
+**Controle em 29/12/2026.** No [anuário de Schwäbisch Hall de 1938](https://adressbuecher.genealogy.net/search?bookId=e89a9fd3-0236-4548-93b6-ea3f17384036), *Bäcker* trouxe 33 entradas sem código e 28 com a [povoação](https://gov.genealogy.net/item/show/SCHALLJN49UC). O código do *Dekanat* de mesmo nome deu zero. Consulta gratuita, sem login ou código de verificação no teste. Dica de [carloshbcabral](https://github.com/carloshbcabral), no [PR 348](https://github.com/jotage0410/genealogia-brasil/pull/348).
 
 ### Alemanha: ele se inscreveu no consulado?
 O consulado alemão mantinha um livro com os alemães que moravam na região, a **matrícula consular** (*Konsulatsmatrikel*). Serve para achar o imigrante já no Brasil e para quem pensa em cidadania. Pela [página oficial alemã](https://brasil.diplo.de/br-de/service/staatsangehoerigkeit/konsulatsmatrikel/2600664), quem emigrou antes de 1904 perdia a cidadania depois de 10 anos fora, e a inscrição evitava isso.
