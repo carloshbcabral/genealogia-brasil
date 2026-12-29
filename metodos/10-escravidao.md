@@ -32,6 +32,18 @@ Bases abertas: [Slave Societies Digital Archive](https://archive.slavesocieties.
 4. Siga o **grupo**: mãe, irmãos e padrinhos costumam aparecer juntos na mesma casa.
 5. Quando o senhor morre, o inventário diz para quem cada pessoa foi. É a ponte para o dono seguinte.
 
+## Guianas e Curaçao: como voltar ao prenome anterior
+
+**Guiana Francesa.** Se um documento do Amapá menciona o Oiapoque, procure também *Oyapock*. Nas [transcrições da Universidade da Guiana](https://esclavesaffranchisguyane.manioc.org/), escolha a circunscrição da época. [Quartier d’Oyapock](https://www.manioc.org/recherch/T20023) cobre 1834 a 1848 e [Poste de Mapa](https://www.manioc.org/recherch/T20021), 1838 a 1840. Para um nascimento em 1843, só o primeiro dos dois cobre o ano.
+
+Cruze *prénom* (prenome), *matricule* (matrícula) e *habitation* (propriedade). Procure a mãe na declaração de nascimento. O declarante e o proprietário podem ser outras pessoas. Cite a transcrição e anote o número do ato para conferir o original.
+
+**Suriname.** Em *Zoeken op naam* no [índice de emancipação de 1863](https://www.nationaalarchief.nl/onderzoeken/zoekhulpen/suriname-en-de-nederlandse-antillen-vrijverklaarde-slaafgemaakten), compare *Familienaam* (sobrenome recebido) e *Slavennaam* (prenome anterior). Leve o prenome anterior aos [livros de matrícula](https://www.nationaalarchief.nl/onderzoeken/zoekhulpen/suriname-slavenregisters-1816-1863). A partir de 1848 eles indicam a mãe. Para Rosa, filha de Ana, experimente `Rosa Ana`, sem vírgula. Compare idade, propriedade e fólio. Estar na mesma folha não prova parentesco.
+
+Para quem obteve liberdade antes da emancipação, consulte as [alforrias de 1832 a 1863](https://www.nationaalarchief.nl/onderzoeken/index/nt00340).
+
+**Curaçao.** Para essa ilha, use o [índice dos registros de 1839 a 1863 e dos dois livros de emancipação preservados](https://www.nationaalarchief.nl/onderzoeken/zoekhulpen/curacao-slaven-en-emancipatieregisters-1839-1863). Tente o prenome antigo e o ano. Até o prenome podia mudar.
+
 ## Cuidado
 - **Sobrenome do senhor não é parentesco.** Muita gente libertada adotou esse sobrenome. Outras, um nome de devoção: de Jesus, dos Santos, da Conceição.
 - **O sobrenome pode vir inteiro ou pela metade.** Quem saiu da casa dos Jatobá Curió pode ser "Rita Jatobá Curió" num batismo e "Rita Curió" no óbito. Para saber se é a mesma, compare o cônjuge e os compadres. Só o nome não basta: outras pessoas da mesma casa usavam o mesmo sobrenome.
