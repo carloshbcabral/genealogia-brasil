@@ -587,6 +587,18 @@ Antes da unificação alemã (1871), o registro no Brasil frequentemente diz ape
 
 Escrito por [brunomartinsmv](https://github.com/brunomartinsmv), no [PR 27](https://github.com/jotage0410/genealogia-brasil/pull/27). Em 27/12/2026 ele viu quais endereços abrem. **Ninguém fez ainda uma busca com nome aqui.** Se você fizer, conte o que deu.
 
+### Alemanha: quando o código do lugar zera a busca no anuário
+
+Uma certidão brasileira diz a cidade e a profissão do imigrante? O anuário de endereços (*Adressbuch*) pode indicar em que rua procurar a família antes da partida.
+
+1. No [GOV](https://gov.genealogy.net/), escreva o lugar em *Ortsname* e clique em *Suche*. Na coluna *Typ*, distinga a povoação (*Stadt*, *Siedlung*) da paróquia (*Kirchspiel*) e do distrito eclesiástico (*Dekanat*). Anote o código da povoação em *GOV-Kennung*.
+2. Nos [anuários](https://adressbuecher.genealogy.net/), escolha a cidade e o ano. Procure primeiro sem preencher *GOV identifier*. Use *Family name* para o sobrenome ou *Occupation* para a profissão em alemão e clique em *Search*. Repita com o código da povoação.
+3. Se o resultado sumir, retire o código e confira a localidade das entradas. A cobertura varia por ano e município. Pessoas da mesma casa podem ficar de fora.
+
+**Exemplo inventado.** Bento Jatobá era padeiro. Procure *Bäcker* no ano anterior à viagem, anote o endereço e confira quem aparece ali no ano seguinte. Morar junto não demonstra parentesco.
+
+**Controle em 29/12/2026.** No [anuário de Schwäbisch Hall de 1938](https://adressbuecher.genealogy.net/search?bookId=e89a9fd3-0236-4548-93b6-ea3f17384036), *Bäcker* trouxe 33 entradas sem código e 28 com a [povoação](https://gov.genealogy.net/item/show/SCHALLJN49UC). O código do *Dekanat* de mesmo nome deu zero. Consulta gratuita, sem login ou código de verificação no teste.
+
 ### Alemanha: ele se inscreveu no consulado?
 O consulado alemão mantinha um livro com os alemães que moravam na região, a **matrícula consular** (*Konsulatsmatrikel*). Serve para achar o imigrante já no Brasil e para quem pensa em cidadania. Pela [página oficial alemã](https://brasil.diplo.de/br-de/service/staatsangehoerigkeit/konsulatsmatrikel/2600664), quem emigrou antes de 1904 perdia a cidadania depois de 10 anos fora, e a inscrição evitava isso.
 
