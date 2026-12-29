@@ -1,3 +1,7 @@
+"""Testa a busca por nomes e a organização de documentos."""
+
+from __future__ import annotations
+
 import contextlib
 import io
 import json
@@ -6,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import ModuleType
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "ferramentas"))
@@ -15,7 +20,7 @@ import nomes  # noqa: E402
 DADOS = RAIZ / "exemplo" / "arvore" / "dados"
 
 
-def roda(modulo, *args):
+def roda(modulo: ModuleType, *args: str | Path) -> str:
     saida, velho = io.StringIO(), sys.argv
     sys.argv = ["x", *map(str, args)]
     try:
@@ -30,19 +35,19 @@ def roda(modulo, *args):
 
 class Base(unittest.TestCase):
     # typing.override só existe a partir do Python 3.12.
-    def setUp(self):  # ty: ignore[missing-override-decorator]
+    def setUp(self) -> None:  # ty: ignore[missing-override-decorator]
         self.pasta = tempfile.TemporaryDirectory()
         self.casa = Path(self.pasta.name) / "minha-familia"
         self.casa.mkdir()
         self.lista = self.casa / "nomes.csv"
         self.addCleanup(self.pasta.cleanup)
 
-    def nomes(self, *args):
+    def nomes(self, *args: str | Path) -> str:
         return roda(nomes, *args, "--lista", self.lista)
 
 
 class Lista(Base):
-    def test_montar_nao_poe_vivo_nem_repete(self):
+    def test_montar_nao_poe_vivo_nem_repete(self) -> None:
         self.nomes("montar", DADOS)
         antes = self.lista.read_text("utf-8-sig")
         for vivo in ("Clara", "Renato", "Lúcia"):
@@ -61,7 +66,7 @@ class Lista(Base):
         self.nomes("montar", DADOS)
         self.assertEqual(antes, self.lista.read_text("utf-8-sig"))
 
-    def test_excel_virgula_cp1252_e_formula_em_nomes(self):
+    def test_excel_virgula_cp1252_e_formula_em_nomes(self) -> None:
         self.nomes("anotar", "Bento Jatobá", "--quem", "=nota")
         cru = self.lista.read_text("utf-8-sig")
         self.assertIn("; =nota;", cru)
@@ -69,7 +74,7 @@ class Lista(Base):
         self.lista.write_bytes(virg.encode("cp1252"))
         self.assertEqual(nomes.ler(self.lista)[0]["nome"], "Bento Jatobá")
 
-    def test_sobrenome_de_casada_ignora_sufixo_filho(self):
+    def test_sobrenome_de_casada_ignora_sufixo_filho(self) -> None:
         self.nomes(
             "anotar",
             "Rita Curió",
@@ -82,7 +87,7 @@ class Lista(Base):
         self.assertIn(["rita", "jatoba"], p.formas)
         self.assertNotIn(["rita", "filho"], p.formas)
 
-    def test_montar_guarda_o_que_a_pessoa_escreveu(self):
+    def test_montar_guarda_o_que_a_pessoa_escreveu(self) -> None:
         self.nomes("montar", DADOS)
         self.nomes("anotar", "Firmina Bem-te-vi", "--forma", "Firmina Bentevy")
         self.nomes(
@@ -98,7 +103,7 @@ class Lista(Base):
         self.assertIn("Firmina Bentevy", depois)
         self.assertIn("testemunha em 1871", depois)
 
-    def test_completar_nascimento_com_obito_ja_anotado(self):
+    def test_completar_nascimento_com_obito_ja_anotado(self) -> None:
         self.nomes("anotar", "Rita Curió", "--morreu", "2010")
         self.nomes("anotar", "Rita Curió", "--nasceu", "1930")
         (pessoa,) = nomes.ler(self.lista)
@@ -106,7 +111,9 @@ class Lista(Base):
             (pessoa["nasceu"], pessoa["morreu"]), ("1930", "2010")
         )
 
-    def test_obito_nao_vale_para_homonimo_ou_nascimento_posterior(self):
+    def test_obito_nao_vale_para_homonimo_ou_nascimento_posterior(
+        self,
+    ) -> None:
         self.nomes("anotar", "Rita Curió", "--morreu", "2010")
         antes = self.lista.read_bytes()
         self.assertIn(
@@ -118,7 +125,7 @@ class Lista(Base):
         )
         self.assertEqual(self.lista.read_bytes(), antes)
 
-    def test_vivo_nao_entra_por_anotar(self):
+    def test_vivo_nao_entra_por_anotar(self) -> None:
         self.assertIn(
             "não entra",
             self.nomes(
@@ -127,7 +134,7 @@ class Lista(Base):
         )
         self.assertFalse(self.lista.exists())
 
-    def test_vivo_nao_entra_por_anotar_com_data_em_duvida(self):
+    def test_vivo_nao_entra_por_anotar_com_data_em_duvida(self) -> None:
         recente = nomes.HOJE - 40
         for nasceu in (
             f"entre 1900 e {recente}",
@@ -161,7 +168,7 @@ class Lista(Base):
             ),
         )
 
-    def test_pai_e_filho_com_o_mesmo_nome(self):
+    def test_pai_e_filho_com_o_mesmo_nome(self) -> None:
         self.nomes("anotar", "Bento Jatobá", "--nasceu", "1840")
         self.nomes("anotar", "Bento Jatobá", "--nasceu", "1870", "--novo")
         self.assertEqual(len(nomes.ler(self.lista)), 2)
@@ -170,7 +177,7 @@ class Lista(Base):
             self.nomes("anotar", "Bento Jatobá", "--forma", "Bento Jatubá"),
         )
 
-    def test_avisa_datas_diferentes_sem_substituir(self):
+    def test_avisa_datas_diferentes_sem_substituir(self) -> None:
         self.nomes(
             "anotar", "Bento Jatobá", "--nasceu", "1810", "--morreu", "1880"
         )
@@ -189,7 +196,7 @@ class Lista(Base):
             self.nomes("anotar", "Bento Jatobá", "--morreu", "1880"),
         )
 
-    def test_avisa_data_mesmo_ao_completar_outro_campo(self):
+    def test_avisa_data_mesmo_ao_completar_outro_campo(self) -> None:
         self.nomes("anotar", "Rita Curió", "--morreu", "1870")
         aviso = self.nomes(
             "anotar", "Rita Curió", "--morreu", "1871", "--lugar", "Vila Ipê"
@@ -200,7 +207,7 @@ class Lista(Base):
             (pessoa["morreu"], pessoa["lugares"]), ("1870", "Vila Ipê")
         )
 
-    def test_anotar_concorrente_nao_perde_nomes(self):
+    def test_anotar_concorrente_nao_perde_nomes(self) -> None:
         script = RAIZ / "ferramentas" / "nomes.py"
         procs = [
             subprocess.Popen(
@@ -228,7 +235,7 @@ class Lista(Base):
 
     def test_sobrinho_antigo_sem_data_entra_e_mesmo_que_invalido_nao_some(
         self,
-    ):
+    ) -> None:
         dados = self.casa / "dados"
         dados.mkdir()
         (dados / "pessoas.json").write_text(
@@ -280,7 +287,9 @@ class Lista(Base):
         self.assertNotIn("Primo Sem Data", presentes)
         self.assertIn("Rita Curió", presentes)
 
-    def test_da_arvore_protege_vivo_por_implexo_e_nao_descarta_ciclo(self):
+    def test_da_arvore_protege_vivo_por_implexo_e_nao_descarta_ciclo(
+        self,
+    ) -> None:
         dados = self.casa / "dados_imp"
         dados.mkdir()
         (dados / "familia.json").write_text(json.dumps({"fora": [7]}), "utf-8")
@@ -330,7 +339,7 @@ class Lista(Base):
         self.assertIn("Ciclo Um Jatobá", presentes)
         self.assertIn("Ciclo Dois Curió", presentes)
 
-    def test_da_arvore_protege_vivo_que_aponta_nos_dois_sentidos(self):
+    def test_da_arvore_protege_vivo_que_aponta_nos_dois_sentidos(self) -> None:
         dados = self.casa / "dados_volta"
         dados.mkdir()
         (dados / "pessoas.json").write_text(
@@ -376,7 +385,9 @@ class Lista(Base):
             "Dora Imbuia", texto
         )  # nasceu em 1950 e ninguém disse que morreu
 
-    def test_da_arvore_protege_parente_que_pode_ter_nascido_ha_pouco(self):
+    def test_da_arvore_protege_parente_que_pode_ter_nascido_ha_pouco(
+        self,
+    ) -> None:
         dados = self.casa / "dados_faixa"
         dados.mkdir()
         (dados / "pessoas.json").write_text(
@@ -421,7 +432,7 @@ class Lista(Base):
         )
         self.assertFalse({"Olívia Jatobá", "Nadir Jatobá"} & presentes)
 
-    def test_anos_do_resumo(self):
+    def test_anos_do_resumo(self) -> None:
         for texto, esperado in {
             "1901 a 1980": (1901, 1980),
             "cerca de 1901 a 1980": (1901, 1980),
@@ -465,21 +476,24 @@ class Grafias(unittest.TestCase):
 
 class Aparece(Base):
     # typing.override só existe a partir do Python 3.12.
-    def setUp(self):  # ty: ignore[missing-override-decorator]
+    def setUp(self) -> None:  # ty: ignore[missing-override-decorator]
         super().setUp()
         self.nomes("montar", DADOS)
 
-    def partes(self, texto, *args, nome="papel.txt"):
+    def partes(
+        self, texto: str, *args: str | Path, nome: str = "papel.txt"
+    ) -> dict[str, str]:
         p = self.casa / nome
         p.write_text(texto, "utf-8")
-        saida, partes, atual = self.nomes("texto", p, *args), {}, ""
+        partes: dict[str, str] = {}
+        saida, atual = self.nomes("texto", p, *args), ""
         for linha in saida.split("\n"):
             if linha[:1].isupper():
                 atual = linha.split(",")[0].split(" (")[0]
             partes[atual] = partes.get(atual, "") + linha + "\n"
         return partes
 
-    def test_avisa_quem_nao_foi_procurado(self):
+    def test_avisa_quem_nao_foi_procurado(self) -> None:
         p = self.partes(
             (
                 "recebi em matrimonio a Gaspar Jatubá e "
@@ -498,7 +512,7 @@ class Aparece(Base):
         self.assertIn("Raul Jatobá", p["JÁ VISTO"])
         self.assertNotIn("Raul Jatobá", p["APARECEU SEM VOCÊ PROCURAR"])
 
-    def test_filho_de_nao_vira_nome(self):
+    def test_filho_de_nao_vira_nome(self) -> None:
         p = self.partes(
             "Gaspar, filho de Bento Aroeira, e Manuel, "
             "morador com Simão Jatobá."
@@ -508,7 +522,7 @@ class Aparece(Base):
             "Manuel Jequitibá,", p.get("QUEM DA LISTA APARECE", "")
         )
 
-    def test_nome_de_casada_e_indice_invertido(self):
+    def test_nome_de_casada_e_indice_invertido(self) -> None:
         self.assertIn(
             "Firmina Bem-te-vi",
             self.partes("faleceu Firmina Jequitibá, viuva")[
@@ -520,7 +534,7 @@ class Aparece(Base):
             self.partes("Jatobá, Benedicta, 1920")["QUEM DA LISTA APARECE"],
         )
 
-    def test_sobrenome_abreviado(self):
+    def test_sobrenome_abreviado(self) -> None:
         gente = {
             "Simão Magalhães": "Mag.es",
             "Ana Nogueira": "Nogr.ª",
@@ -547,7 +561,7 @@ class Aparece(Base):
                 nomes.abrevia(nomes.limpo(papel), "nogueira"), papel
             )
 
-    def test_abreviacao_em_minuscula_nao_e_sobrenome(self):
+    def test_abreviacao_em_minuscula_nao_e_sobrenome(self) -> None:
         for nome, texto in (
             ("Rita Moraes", "Madrinha Rita Curió mor.es nesta villa."),
             ("Bento Natal", "Bento Jatobá nat.al do Cedro."),
@@ -558,14 +572,14 @@ class Aparece(Base):
                 nomes.procurar([(1, texto)], [pessoa])[0][id(pessoa)], [], nome
             )
 
-    def test_abreviacao_de_sobrenome_comum_nao_vira_o_raro(self):
+    def test_abreviacao_de_sobrenome_comum_nao_vira_o_raro(self) -> None:
         leitor = nomes.Leitor({"ferr.a"})
         self.assertEqual(
             (leitor.formas("ferreira"), leitor.formas("ferrara")),
             ({"ferr.a": 1}, {"ferr.a": 2}),
         )
 
-    def test_ano(self):
+    def test_ano(self) -> None:
         self.assertIn(
             "Olívia Imbuia",
             self.partes("a madrinha Olivia Embuia", "--ano", "1880")[
@@ -585,7 +599,7 @@ class Aparece(Base):
             "Olivia Embuia", p["SOBRENOME DA FAMÍLIA"]
         )  # pode ser uma antepassada
 
-    def test_tabela_diz_a_linha(self):
+    def test_tabela_diz_a_linha(self) -> None:
         self.assertIn(
             "linha 2",
             self.partes("nome\tano\nGASPAR JATOBA\t1920\n", nome="indice.tsv")[
@@ -593,24 +607,14 @@ class Aparece(Base):
             ],
         )
 
-    def test_indice_salvo_pelo_excel(self):
-        indice = self.casa / "indice.csv"
-        for formato in ("utf-8-sig", "cp1252"):
-            indice.write_bytes(
-                "nome;ano\r\nGaspar Jatobá;1920\r\n".encode(formato)
-            )
-            saida = self.nomes("texto", indice)
-            self.assertIn("QUEM DA LISTA APARECE", saida, formato)
-            self.assertIn("linha 2", saida, formato)
-
-    def test_nome_novo_nos_papeis_antigos(self):
+    def test_nome_novo_nos_papeis_antigos(self) -> None:
         (self.casa / "velho.txt").write_text("testemunha Tomé Imbuia", "utf-8")
         self.nomes("anotar", "Tomé Imbuia")
         self.assertIn(
             "velho.txt", self.nomes("texto", self.casa, "--so", "Tomé Imbuia")
         )
 
-    def test_quem(self):
+    def test_quem(self) -> None:
         self.assertIn(
             "Pode ser:\n  Manuel Jequitibá",
             self.nomes("quem", "M.el Gequitibá", "--ano", "1900"),
@@ -622,12 +626,12 @@ class Aparece(Base):
             "Ninguém parecido", self.nomes("quem", "Honório Gameleira")
         )
 
-    def test_formas(self):
+    def test_formas(self) -> None:
         s = self.nomes("formas", "Manuel Jequitibá")
         for x in ("M.el", "Gequitiba", "Inácio Jequitibá"):
             self.assertIn(x, s)
 
-    def test_prenome_com_grafia_antiga(self):
+    def test_prenome_com_grafia_antiga(self) -> None:
         for hoje, antiga in (
             ("Inês", "Ignez"),
             ("Madalena", "Magdalena"),
@@ -648,7 +652,7 @@ class Aparece(Base):
                 antiga,
             )
 
-    def test_joao_nao_e_joana(self):
+    def test_joao_nao_e_joana(self) -> None:
         self.nomes("anotar", "Joana Gameleira")
         self.assertNotIn(
             "Joana Gameleira",
@@ -657,7 +661,7 @@ class Aparece(Base):
             ),
         )
 
-    def test_benedito_abreviado_e_benedita_separados(self):
+    def test_benedito_abreviado_e_benedita_separados(self) -> None:
         self.nomes("anotar", "Benedito Gameleira")
         for antiga in ("Bened.º", "Bened.to", "Benedicto"):
             self.assertIn(
@@ -674,13 +678,23 @@ class Aparece(Base):
             ),
         )
 
+    def test_indice_salvo_pelo_excel(self) -> None:
+        indice = self.casa / "indice.csv"
+        for formato in ("utf-8-sig", "cp1252"):
+            indice.write_bytes(
+                "nome;ano\r\nGaspar Jatobá;1920\r\n".encode(formato)
+            )
+            saida = self.nomes("texto", indice)
+            self.assertIn("QUEM DA LISTA APARECE", saida, formato)
+            self.assertIn("linha 2", saida, formato)
+
 
 class Arquivos(Base):
-    def arquivos(self, *args):
+    def arquivos(self, *args: str | Path) -> str:
         return roda(arquivos, *args, "--casa", self.casa)
 
     # typing.override só existe a partir do Python 3.12.
-    def setUp(self):  # ty: ignore[missing-override-decorator]
+    def setUp(self) -> None:  # ty: ignore[missing-override-decorator]
         super().setUp()
         self.entrada = self.casa / "entrada"
         self.entrada.mkdir()
@@ -688,7 +702,7 @@ class Arquivos(Base):
         self.foto.write_bytes(b"um")
         self.foto.with_suffix(".txt").write_text("Bento", "utf-8")
 
-    def guarda(self, arquivo, ano="1871"):
+    def guarda(self, arquivo: str | Path, ano: str = "1871") -> str:
         return self.arquivos(
             "guardar",
             arquivo,
@@ -704,7 +718,7 @@ class Arquivos(Base):
             "Casam",
         )
 
-    def test_guarda_com_texto_e_indice(self):
+    def test_guarda_com_texto_e_indice(self) -> None:
         self.guarda(self.foto)
         novo = self.casa / "evidencias" / "1871_casamento_bento-jatoba.jpg"
         self.assertEqual(novo.read_bytes(), b"um")
@@ -713,7 +727,7 @@ class Arquivos(Base):
         self.assertIn("1871_casamento", self.arquivos("achar", "Ritta Curio"))
         self.assertIn("Tudo no lugar", self.arquivos("ver"))
 
-    def test_nunca_escreve_por_cima(self):
+    def test_nunca_escreve_por_cima(self) -> None:
         self.guarda(self.foto)
         outra = self.entrada / "IMG_2.jpg"
         outra.write_bytes(b"dois")
@@ -731,7 +745,53 @@ class Arquivos(Base):
             b"dois",
         )
 
-    def test_foto_e_pdf_nao_dividem_o_texto(self):
+    def test_repetido_fica_onde_esta(self) -> None:
+        self.guarda(self.foto)
+        copia = self.entrada / "IMG_1 (1).jpg"
+        copia.write_bytes(b"um")
+        self.assertIn("já está guardado", self.guarda(copia))
+        self.assertTrue(copia.exists())
+        self.assertIn("REPETIDOS", self.arquivos("ver"))
+        # Mesmo se tentar guardar em outra pasta (fotos vs evidencias),
+        # barra duplicata
+        self.assertIn(
+            "já está guardado",
+            self.arquivos(
+                "guardar",
+                copia,
+                "--ano",
+                "1871",
+                "--tipo",
+                "foto",
+                "--de",
+                "Bento Jatobá",
+            ),
+        )
+
+    def test_de_fora_so_copia(self) -> None:
+        fora = Path(self.pasta.name) / "baixado.jpg"
+        fora.write_bytes(b"tres")
+        self.assertIn("Copiei", self.guarda(fora))
+        self.assertTrue(fora.exists())
+
+    def test_avisa_quando_o_nome_antigo_esta_citado(self) -> None:
+        self.guarda(self.foto)
+        (self.casa / "proposta.md").write_text(
+            "veja 1871_casamento_bento-jatoba.jpg", "utf-8"
+        )
+        self.assertIn(
+            "proposta.md",
+            self.guarda(
+                self.casa / "evidencias" / "1871_casamento_bento-jatoba.jpg",
+                "1872",
+            ),
+        )
+
+    def test_ano_errado(self) -> None:
+        self.assertIn("quatro números", self.guarda(self.foto, "71"))
+        self.assertTrue(self.foto.exists())
+
+    def test_foto_e_pdf_nao_dividem_o_texto(self) -> None:
         self.foto.with_suffix(".txt").unlink()
         self.guarda(self.foto)
         pdf = self.entrada / "certidao.pdf"
@@ -756,52 +816,6 @@ class Arquivos(Base):
         self.guarda(leitura)
         self.assertEqual(da_foto.read_text("utf-8"), "Bento")
         self.assertNotIn("SEM TEXTO AO LADO", self.arquivos("ver"))
-
-    def test_repetido_fica_onde_esta(self):
-        self.guarda(self.foto)
-        copia = self.entrada / "IMG_1 (1).jpg"
-        copia.write_bytes(b"um")
-        self.assertIn("já está guardado", self.guarda(copia))
-        self.assertTrue(copia.exists())
-        self.assertIn("REPETIDOS", self.arquivos("ver"))
-        # Mesmo se tentar guardar em outra pasta (fotos vs evidencias),
-        # barra duplicata
-        self.assertIn(
-            "já está guardado",
-            self.arquivos(
-                "guardar",
-                copia,
-                "--ano",
-                "1871",
-                "--tipo",
-                "foto",
-                "--de",
-                "Bento Jatobá",
-            ),
-        )
-
-    def test_de_fora_so_copia(self):
-        fora = Path(self.pasta.name) / "baixado.jpg"
-        fora.write_bytes(b"tres")
-        self.assertIn("Copiei", self.guarda(fora))
-        self.assertTrue(fora.exists())
-
-    def test_avisa_quando_o_nome_antigo_esta_citado(self):
-        self.guarda(self.foto)
-        (self.casa / "proposta.md").write_text(
-            "veja 1871_casamento_bento-jatoba.jpg", "utf-8"
-        )
-        self.assertIn(
-            "proposta.md",
-            self.guarda(
-                self.casa / "evidencias" / "1871_casamento_bento-jatoba.jpg",
-                "1872",
-            ),
-        )
-
-    def test_ano_errado(self):
-        self.assertIn("quatro números", self.guarda(self.foto, "71"))
-        self.assertTrue(self.foto.exists())
 
 
 if __name__ == "__main__":

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Lista as grafias prováveis de um nome em papel antigo e no índice.
+"""Sugere grafias de um nome para pesquisar em documentos e índices.
 
-O escrivão escrevia de ouvido, e a máquina erra por cima. O script troca o que
-costuma ser trocado (s e z, i e y, letra dobrada, ph e f, c e q...) e devolve:
-  1. as grafias com uma troca, da mais comum para a mais rara;
-  2. buscas com curinga, para sites que aceitam "?" (uma letra) e "*" (várias);
-  3. uma expressão regular que pega todas, para usar em buscar_texto.py.
+O programa ordena as trocas mais comuns, como s por z, i por y ou ph por f.
+Também gera consultas com os curingas ? e * e uma expressão regular para
+buscar_texto.py. Use --duas para combinar duas trocas no mesmo nome.
 
 Uso:
-  python3 grafias.py Menezes
-  python3 grafias.py Moraes --duas      (inclui duas trocas ao mesmo tempo)
+    python3 grafias.py Menezes
+    python3 grafias.py Moraes --duas
 """
+
+from __future__ import annotations
 
 import argparse
 import itertools
@@ -62,7 +62,7 @@ VOGAIS = tuple(
 )  # antes delas o escrivão às vezes põe um H que não existe
 
 
-def limpo(texto):
+def limpo(texto: str) -> str:
     """Minúsculas e sem acento, mas guarda o ç para saber que tem som de s."""
     fora = []
     for letra in texto.lower():
@@ -77,9 +77,10 @@ def limpo(texto):
     return "".join(fora)
 
 
-def pedacos(nome):
+def pedacos(nome: str) -> list[tuple[str, list[str]]]:
     """Quebra o nome em pedaços: [(o que está escrito, [trocas])]."""
-    nome, i, saida = limpo(nome), 0, []
+    nome, i = limpo(nome), 0
+    saida: list[tuple[str, list[str]]] = []
     while i < len(nome):
         for padrao, trocas in PADROES:
             m = padrao.match(nome, i)
@@ -105,10 +106,8 @@ def pedacos(nome):
     return saida
 
 
-def peso(pedaco):
-    """
-    Quanto menor, mais comum é a troca: som de s, i e y, finais em es e ais.
-    """
+def peso(pedaco: str) -> int:
+    """Atribui pesos menores às trocas mais comuns."""
     if pedaco in (
         "s",
         "ss",
@@ -130,10 +129,20 @@ def peso(pedaco):
     return 2 if pedaco in ("e", "o", "u") else 1
 
 
-def variantes(nome, duas=False):
+def variantes(nome: str, duas: bool = False) -> list[str]:
+    """Sugere grafias alternativas em ordem de prioridade para pesquisa.
+
+    Args:
+        nome: Nome ou sobrenome a pesquisar.
+        duas: Inclui combinações das trocas mais comuns em duas posições.
+
+    Returns:
+        Uma lista de grafias alternativas sem a forma original.
+    """
     p = pedacos(nome)
     base = [x for x, _ in p]
-    vistos, saida = {"".join(base)}, []
+    vistos = {"".join(base)}
+    saida: list[str] = []
     # Primeiro a troca mais comum de cada pedaço, depois a segunda mais
     # comum...
     uma = sorted(
@@ -167,9 +176,10 @@ def variantes(nome, duas=False):
     return saida
 
 
-def curingas(nome):
+def curingas(nome: str) -> list[str]:
     """Uma busca por letra duvidosa. Mantém ao menos três letras certas."""
-    p, saida = pedacos(nome), []
+    p = pedacos(nome)
+    saida: list[str] = []
     for i, (atual, trocas) in enumerate(p):
         if not trocas or i == 0:
             continue
@@ -180,7 +190,7 @@ def curingas(nome):
     return saida
 
 
-def expressao(nome):
+def expressao(nome: str) -> str:
     """Pega o nome certo e qualquer mistura das trocas, em texto sem acento."""
     p = pedacos(nome)
     return ("h?" if p and p[0][0] in VOGAIS else "") + "".join(
@@ -194,7 +204,7 @@ def expressao(nome):
     )
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("nome", nargs="+", help="um ou mais nomes ou sobrenomes")
     ap.add_argument(

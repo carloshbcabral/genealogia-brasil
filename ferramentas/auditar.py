@@ -15,6 +15,8 @@ Uso:
   python3 ferramentas/auditar.py exemplo/arvore/dados --json
 """
 
+from __future__ import annotations
+
 import argparse
 import datetime as dt
 import json
@@ -22,6 +24,7 @@ import re
 import sys
 from collections import Counter
 from pathlib import Path
+from typing import TypedDict
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
@@ -52,7 +55,24 @@ APROX = re.compile(
 )
 
 
-def data_exata(texto):
+class PassoFraco(TypedDict):
+    """Identifica a posição e o impacto de um vínculo em revisão."""
+
+    pos: int
+    nome: str
+    nivel: str
+    pendurados: int
+
+
+class Relatorio(TypedDict):
+    """Reúne as verificações e a lista de vínculos a consultar."""
+
+    erros: list[str]
+    avisos: list[str]
+    passos_fracos: list[PassoFraco]
+
+
+def data_exata(texto: str | int | None) -> dt.date | None:
     """Lê DD/MM/AAAA dentro de um texto. Devolve datetime.date ou None."""
     m = re.search(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\b", str(texto or ""))
     if not m:
@@ -63,7 +83,9 @@ def data_exata(texto):
         return None
 
 
-def _ano_e_aprox(bloco, texto_anos="", tipo="nasc"):
+def _ano_e_aprox(
+    bloco: object, texto_anos: object = "", tipo: str = "nasc"
+) -> tuple[int | None, bool, dt.date | None]:
     ano, aprox, dt = None, False, None
     if isinstance(bloco, dict):
         ano = monta.ano_de(bloco.get("ano")) or monta.ano_de(
@@ -80,11 +102,24 @@ def _ano_e_aprox(bloco, texto_anos="", tipo="nasc"):
         return ano, aprox, dt
     t = str(texto_anos or "")
     ano = nomes.anos_do_resumo(t)[tipo == "morte"]
-    return (ano, bool(APROX.search(t)), None) if ano else (None, False, None)
+    return (
+        (ano, bool(APROX.search(t)), None)
+        if ano is not None
+        else (None, False, None)
+    )
 
 
-def auditar(pasta_dados, hoje=None):
-    """Retorna dicionário com erros, avisos e passos_fracos."""
+def auditar(pasta_dados: str | Path, hoje: int | None = None) -> Relatorio:
+    """Localiza inconsistências e vínculos que merecem revisão.
+
+    Args:
+        pasta_dados: Diretório da árvore com pessoas.json.
+        hoje: Ano de referência. Por padrão, usa o ano atual.
+
+    Returns:
+        Dicionário com erros, avisos e passos_fracos. Cada passo fraco
+        indica quantos antepassados dependem daquele vínculo.
+    """
     pasta = Path(pasta_dados)
     hoje = hoje or dt.date.today().year
     avisos_leitura = []
@@ -98,14 +133,14 @@ def auditar(pasta_dados, hoje=None):
         q for q in monta.lista(bf.get("fora")) if isinstance(q, int) and q > 1
     }
 
-    def e_fora(pos):
+    def e_fora(pos: int) -> bool:
         while pos > 1:
             if pos in fora:
                 return True
             pos >>= 1
         return False
 
-    pessoas = {}
+    pessoas: dict[int, dict[str, object]] = {}
     for p in monta.fichas(bp, "pessoas", "pessoas.json", avisos_leitura):
         pos = p.get("pos")
         if (
@@ -123,10 +158,11 @@ def auditar(pasta_dados, hoje=None):
         if d.get("slug")
     }
 
-    erros, avisos = [], []
+    erros: list[str] = []
+    avisos: list[str] = []
 
     # 1. Valida implexo (mesmo_que)
-    def resolve(pos):
+    def resolve(pos: int) -> dict[str, object] | None:
         vistos = {pos}
         atual = pos
         while atual in pessoas and pessoas[atual].get("mesmo_que") is not None:
@@ -158,12 +194,12 @@ def auditar(pasta_dados, hoje=None):
                 f"pos {pos} ({p.get('nome', '?')}): mesmo_que inválido ({mq})"
             )
             continue
-        if resolve(pos) is None:
+        alvo = resolve(pos)
+        if alvo is None:
             erros.append(
                 f"pos {pos} ({p.get('nome', '?')}): ciclo em mesmo_que"
             )
             continue
-        alvo = resolve(pos)
         if p.get("sexo") and alvo.get("sexo") and p["sexo"] != alvo["sexo"]:
             erros.append(
                 f"pos {pos} ({p.get('nome', '?')}): sexo diferente "
@@ -208,7 +244,7 @@ def auditar(pasta_dados, hoje=None):
         if p.get("mesmo_que") is not None:
             continue
         nome = p.get("nome", f"pos {pos}")
-        if na and ma:
+        if na is not None and ma is not None:
             if ma < na or (nd and md and md < nd):
                 erros.append(
                     f"pos {pos} ({nome}): morte ({ma}) antes do "
@@ -220,9 +256,9 @@ def auditar(pasta_dados, hoje=None):
                     f"({ma - na} anos, {na} a {ma}); confira se não "
                     "misturou dois homônimos"
                 )
-        if na and na > hoje:
+        if na is not None and na > hoje:
             erros.append(f"pos {pos} ({nome}): nascimento no futuro ({na})")
-        if ma and ma > hoje:
+        if ma is not None and ma > hoje:
             erros.append(f"pos {pos} ({nome}): morte no futuro ({ma})")
 
         # Fatos da pessoa
@@ -231,16 +267,20 @@ def auditar(pasta_dados, hoje=None):
                 continue
             fa = monta.ano_de(f.get("ano"))
             ft = str(f.get("texto") or "")
-            if not fa:
+            if fa is None:
                 continue
             margem_n = 5 if na_ap else 0
             margem_m = 5 if ma_ap else 0
-            if na and fa < na - margem_n:
+            if na is not None and fa < na - margem_n:
                 erros.append(
                     f"pos {pos} ({nome}): fato em {fa} antes do "
                     f"nascimento ({na}): {ft[:60]}"
                 )
-            if ma and fa > ma + margem_m and not POS_MORTE_OK.search(ft):
+            if (
+                ma is not None
+                and fa > ma + margem_m
+                and not POS_MORTE_OK.search(ft)
+            ):
                 avisos.append(
                     f"pos {pos} ({nome}): fato em {fa} depois da "
                     f"morte ({ma}): {ft[:60]}"
@@ -281,7 +321,7 @@ def auditar(pasta_dados, hoje=None):
         f_na, f_na_ap, f_nd, _, _, _ = info.get(
             pos, (None, False, None, None, False, None)
         )
-        if not f_na:
+        if f_na is None:
             continue
         fnome = p.get("nome", f"pos {pos}")
         for gpos, papel in ((2 * pos, "pai"), (2 * pos + 1, "mãe")):
@@ -294,7 +334,7 @@ def auditar(pasta_dados, hoje=None):
                 gpos, (None, False, None, None, False, None)
             )
             gnome = gp.get("nome", f"pos {gpos}")
-            if g_na:
+            if g_na is not None:
                 idade = f_na - g_na
                 folga = 5 if (f_na_ap or g_na_ap) else 0
                 if idade + folga <= 0:
@@ -321,7 +361,7 @@ def auditar(pasta_dados, hoje=None):
                         f"teria {idade} anos no nascimento do filho "
                         f"({g_na} -> {f_na})"
                     )
-            if g_ma:
+            if g_ma is not None:
                 folga_m = 5 if (f_na_ap or g_ma_ap) else 0
                 if papel == "mãe":
                     if (
@@ -366,7 +406,7 @@ def auditar(pasta_dados, hoje=None):
     # metodos/02-prova.md)
     for slug, d in sorted(docs.items()):
         da = monta.ano_de(d.get("ano"))
-        if not da:
+        if da is None:
             continue
         tipo = str(d.get("tipo") or "").lower()
         for item in monta.lista(d.get("papeis")):
@@ -386,7 +426,7 @@ def auditar(pasta_dados, hoje=None):
             if (
                 tipo in ("nascimento", "batismo", "certidão")
                 and TITULAR_NASC.match(papel)
-                and na
+                and na is not None
                 and abs(da - na) > 5
             ):
                 avisos.append(
@@ -398,7 +438,7 @@ def auditar(pasta_dados, hoje=None):
             if (
                 tipo in ("óbito", "obito")
                 and TITULAR_OBITO.match(papel)
-                and ma
+                and ma is not None
                 and abs(da - ma) > 5
             ):
                 avisos.append(
@@ -407,13 +447,13 @@ def auditar(pasta_dados, hoje=None):
                 )
             folga_n = 5 if na_ap else 1
             folga_m = 5 if ma_ap else 1
-            if na and da < na - folga_n:
+            if na is not None and da < na - folga_n:
                 erros.append(
                     f"pos {pos} ({nome}): citado em {slug} ({da}) "
                     f"antes de nascer ({na})"
                 )
             if (
-                ma
+                ma is not None
                 and da > ma + folga_m
                 and tipo
                 not in (
@@ -435,11 +475,10 @@ def auditar(pasta_dados, hoje=None):
     for pos, p in sorted(pessoas.items()):
         if p.get("vivo") is True or p.get("nivel") not in ("provado", "certo"):
             continue
-        citados = [
-            docs[s]
-            for s in (p.get("passo") or {}).get("docs", [])
-            if s in docs
-        ]
+        passo = p.get("passo")
+        if not isinstance(passo, dict):
+            continue
+        citados = [docs[s] for s in passo.get("docs", []) if s in docs]
         if citados and all(
             str(d.get("lido") or "").lower() in LIDO_FRACO for d in citados
         ):
@@ -462,17 +501,17 @@ def auditar(pasta_dados, hoje=None):
                 pendurados[alvo] += 1
                 alvo >>= 1
 
-    passos_fracos = []
+    passos_fracos: list[PassoFraco] = []
     for pos in sorted(pessoas, key=lambda n: (-pendurados[n], n)):
         p = pessoas[pos]
         if pos == 1 or p.get("vivo") is True:
             continue
-        nv = p.get("nivel") or "familia"
+        nv = str(p.get("nivel") or "familia")
         if nv in ("provavel", "familia", "pista"):
             passos_fracos.append(
                 {
                     "pos": pos,
-                    "nome": p.get("nome", ""),
+                    "nome": str(p.get("nome", "")),
                     "nivel": nv,
                     "pendurados": pendurados[pos],
                 }
@@ -481,7 +520,7 @@ def auditar(pasta_dados, hoje=None):
     return {"erros": erros, "avisos": avisos, "passos_fracos": passos_fracos}
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,

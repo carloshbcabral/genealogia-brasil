@@ -1,7 +1,6 @@
-(
-    """lugar.py: de que município era o lugar naquele ano. Nada """
-    """aqui usa a internet: os textos do IBGE são trechos curtos."""
-)
+"""Testa a identificação de municípios com trechos locais do IBGE."""
+
+from __future__ import annotations
 
 import contextlib
 import io
@@ -10,6 +9,7 @@ import re
 import sys
 import tempfile
 import unittest
+import urllib.request
 from pathlib import Path
 from unittest import mock
 
@@ -62,13 +62,13 @@ TEXTO_PRAINHA = (
 )
 
 
-def evs(texto, nome):
+def evs(texto: str, nome: str) -> list[lugar.Evento]:
     return lugar.eventos(
         lugar.paragrafos({"FORMACAO_ADMINISTRATIVA": texto}), nome
     )
 
 
-def roda(*args):
+def roda(*args: str) -> str:
     """Roda como na linha de comando e devolve o que saiu."""
     saida = io.StringIO()
     with contextlib.redirect_stdout(saida):
@@ -77,7 +77,7 @@ def roda(*args):
 
 
 class Constituicao(unittest.TestCase):
-    def test_o_ano_e_o_da_lei_e_nao_o_da_constituicao(self):
+    def test_o_ano_e_o_da_lei_e_nao_o_da_constituicao(self) -> None:
         texto = (
             "Elevado à categoria de município com a "
             "denominação de Cajueiro da Praia, pelo artigo "
@@ -100,7 +100,9 @@ class Constituicao(unittest.TestCase):
 
 
 class Nomes(unittest.TestCase):
-    def test_repetir_consulta_preserva_grafias_e_separa_nomes_distintos(self):
+    def test_repetir_consulta_preserva_grafias_e_separa_nomes_distintos(
+        self,
+    ) -> None:
         for _ in range(2):
             self.assertEqual(lugar.chave("Nictheroy"), lugar.chave("Niterói"))
             self.assertNotEqual(
@@ -114,7 +116,7 @@ class Nomes(unittest.TestCase):
                 (["Pontes e Lacerda", "Viana"], ""),
             )
 
-    def test_grafia_antiga_e_nova_dao_a_mesma_chave(self):
+    def test_grafia_antiga_e_nova_dao_a_mesma_chave(self) -> None:
         for velho, novo in (
             ("Villa Platina", "Vila Platina"),
             ("Manhuassú", "Manhuaçu"),
@@ -129,7 +131,7 @@ class Nomes(unittest.TestCase):
             self.assertEqual(lugar.chave(velho), lugar.chave(novo), velho)
         self.assertNotEqual(lugar.chave("Prata"), lugar.chave("Prado"))
 
-    def test_o_estado_pode_vir_de_varios_jeitos(self):
+    def test_o_estado_pode_vir_de_varios_jeitos(self) -> None:
         for texto in (
             "Votorantim, SP",
             "Votorantim (SP)",
@@ -147,7 +149,7 @@ class Nomes(unittest.TestCase):
 
 
 class Tabela(unittest.TestCase):
-    def test_tem_os_municipios_de_hoje_e_toda_historia_se_le(self):
+    def test_tem_os_municipios_de_hoje_e_toda_historia_se_le(self) -> None:
         t = lugar.tabela()
         self.assertEqual(
             sum(m["existe"] for m in t.values()),
@@ -168,7 +170,7 @@ class Tabela(unittest.TestCase):
                     m["nome"],
                 )
 
-    def test_quase_toda_mae_e_achada_na_propria_tabela(self):
+    def test_quase_toda_mae_e_achada_na_propria_tabela(self) -> None:
         achou, falta = 0, []
         for m in lugar.tabela().values():
             for f in m["fatos"]:
@@ -180,14 +182,14 @@ class Tabela(unittest.TestCase):
                         falta.append(m["nome"])
         self.assertGreater(achou / (achou + len(falta)), 0.998, falta[:20])
 
-    def test_erro_de_digitacao_da_fonte_e_nome_com_e_no_meio(self):
-        """
-        O PDF do IBGE escreve "Garanhus" e "Carauaru". E "Pontes e Lacerda"
-        é uma cidade só, não duas.
-        """
+    def test_erro_de_digitacao_da_fonte_e_nome_com_e_no_meio(self) -> None:
+        """Preserva Pontes e Lacerda e corrige Garanhus e Carauaru."""
         por_nome = {(m["nome"], m["uf"]): m for m in lugar.tabela().values()}
+        origem = lugar.mae("Garanhus", por_nome["Angelim", "PE"])
+        if origem is None:
+            self.fail("Município de origem não encontrado")
         self.assertEqual(
-            lugar.mae("Garanhus", por_nome["Angelim", "PE"])["nome"],
+            origem["nome"],
             "Garanhuns",
         )
         self.assertIsNone(
@@ -202,7 +204,7 @@ class Tabela(unittest.TestCase):
             ],
         )
 
-    def test_so_com_a_tabela(self):
+    def test_so_com_a_tabela(self) -> None:
         t = lugar.tabela()
         antes, depois = (
             lugar.pela_tabela(t[VOTORANTIM], 1930),
@@ -237,7 +239,7 @@ class Tabela(unittest.TestCase):
             ),
         )
 
-    def test_municipio_que_acabou(self):
+    def test_municipio_que_acabou(self) -> None:
         t = lugar.tabela()[MECEJANA]
         self.assertFalse(t["existe"])
         self.assertEqual(lugar.pela_tabela(t, 1900)["nivel"], "município")
@@ -252,10 +254,10 @@ class Tabela(unittest.TestCase):
 
 
 class Achar(unittest.TestCase):
-    def codigos(self, texto):
+    def codigos(self, texto: str) -> list[str]:
         return [a["codigo"] for a in lugar.acha(texto)]
 
-    def test_nome_antigo_vila_e_cidade(self):
+    def test_nome_antigo_vila_e_cidade(self) -> None:
         self.assertEqual(self.codigos("Villa Platina, MG"), [ITUIUTABA])
         self.assertEqual(self.codigos("votorantim"), [VOTORANTIM])
         sarandira = lugar.acha("Sarandira, MG")
@@ -268,7 +270,9 @@ class Achar(unittest.TestCase):
         )
         self.assertEqual(lugar.acha("Lugar Que Não Existe, MG"), [])
 
-    def test_estado_pedido_vem_antes_do_estado_de_que_a_terra_era(self):
+    def test_estado_pedido_vem_antes_do_estado_de_que_a_terra_era(
+        self,
+    ) -> None:
         self.assertEqual(
             {lugar.tabela()[c]["uf"] for c in self.codigos("Leopoldina, PE")},
             {"PE"},
@@ -281,7 +285,7 @@ class Achar(unittest.TestCase):
             {"TO"},
         )  # Goiás até 1988
 
-    def test_homonimo_vira_lista_e_nao_chute(self):
+    def test_homonimo_vira_lista_e_nao_chute(self) -> None:
         mostra, resto = lugar.escolhe(lugar.acha("Santa Cruz"))
         self.assertEqual(mostra, [])
         self.assertGreater(len(resto), 5)
@@ -292,7 +296,7 @@ class Achar(unittest.TestCase):
 
 
 class Texto(unittest.TestCase):
-    def test_distrito_depois_municipio(self):
+    def test_distrito_depois_municipio(self) -> None:
         e = evs(TEXTO_VOTORANTIM, "Votorantim")
         self.assertEqual(
             [
@@ -309,7 +313,7 @@ class Texto(unittest.TestCase):
             {"Sorocaba"},
         )
 
-    def test_extinto_e_recriado(self):
+    def test_extinto_e_recriado(self) -> None:
         e = evs(TEXTO_PRAINHA, "Prainha")
         self.assertEqual(
             [
@@ -323,7 +327,7 @@ class Texto(unittest.TestCase):
             {"Monte Alegre"},
         )
 
-    def test_troca_de_nome_com_data_escrita_de_varios_jeitos(self):
+    def test_troca_de_nome_com_data_escrita_de_varios_jeitos(self) -> None:
         e = evs(
             (
                 """Elevado à categoria de vila com a denominação """
@@ -356,7 +360,9 @@ class Texto(unittest.TestCase):
             [[1894], [1961], [1890], []],
         )
 
-    def test_nome_que_mudou_em_um_distrito_nao_muda_o_do_municipio(self):
+    def test_nome_que_mudou_em_um_distrito_nao_muda_o_do_municipio(
+        self,
+    ) -> None:
         e = evs(
             (
                 """Elevado à categoria de município com a """
@@ -378,7 +384,9 @@ class Texto(unittest.TestCase):
             ["Pilões", "Serraria", "Serraria"],
         )
 
-    def test_vila_antes_de_1938_era_municipio_e_depois_e_distrito(self):
+    def test_vila_antes_de_1938_era_municipio_e_depois_e_distrito(
+        self,
+    ) -> None:
         antes = evs(
             (
                 "Elevado à categoria de vila com a denominação "
@@ -400,10 +408,10 @@ class Texto(unittest.TestCase):
 
 
 class Juntar(unittest.TestCase):
-    def test_sobe_ate_o_municipio_que_valia(self):
+    def test_sobe_ate_o_municipio_que_valia(self) -> None:
         textos = {VOTORANTIM: TEXTO_VOTORANTIM}
 
-        def linhas(c):
+        def linhas(c: str) -> tuple[str, ...]:
             return tuple(
                 lugar.paragrafos(
                     {"FORMACAO_ADMINISTRATIVA": textos.get(c, "")}
@@ -422,11 +430,8 @@ class Juntar(unittest.TestCase):
         )
         self.assertIn("1889", dict(lugar.onde(passos, 1880))["Cartório"])
 
-    def test_texto_de_outra_cidade_nao_vale(self):
-        """
-        O IBGE responde, para Brejolândia, com o texto de Tabocas do Brejo
-        Velho. O nome certo é o da tabela.
-        """
+    def test_texto_de_outra_cidade_nao_vale(self) -> None:
+        """Rejeita o texto de Tabocas do Brejo Velho para Brejolândia."""
         errado = (
             "Elevado à categoria de município com a denominação "
             "de Tabocas do Brejo Velho, pela Lei Estadual nº "
@@ -444,8 +449,8 @@ class Juntar(unittest.TestCase):
             (e["nivel"], e["nomes"]), ("município", ["Brejolândia"])
         )
 
-    def test_texto_sem_o_fim_da_historia_nao_rebaixa_o_municipio(self):
-        def so_o_distrito(c):
+    def test_texto_sem_o_fim_da_historia_nao_rebaixa_o_municipio(self) -> None:
+        def so_o_distrito(c: str) -> tuple[str, ...]:
             return (
                 (
                     (
@@ -463,8 +468,8 @@ class Juntar(unittest.TestCase):
             lugar.estado(SOROCABA, 1950, so_o_distrito)["nivel"], "município"
         )
 
-    def test_fontes_que_brigam_saem_com_aviso(self):
-        def antes_do_censo(c):
+    def test_fontes_que_brigam_saem_com_aviso(self) -> None:
+        def antes_do_censo(c: str) -> tuple[str, ...]:
             return (
                 (
                     (
@@ -485,7 +490,7 @@ class Juntar(unittest.TestCase):
 
 
 class Comando(unittest.TestCase):
-    def test_so_tabela_nao_usa_a_internet(self):
+    def test_so_tabela_nao_usa_a_internet(self) -> None:
         with mock.patch(
             "urllib.request.urlopen",
             side_effect=AssertionError("usou a internet"),
@@ -498,7 +503,7 @@ class Comando(unittest.TestCase):
             "https://cidades.ibge.gov.br/brasil/sp/votorantim/historico", s
         )
 
-    def test_sem_internet_responde_com_a_tabela_e_avisa(self):
+    def test_sem_internet_responde_com_a_tabela_e_avisa(self) -> None:
         with (
             tempfile.TemporaryDirectory() as d,
             mock.patch.object(lugar, "GUARDA", Path(d) / "nada" / "lugares"),
@@ -510,10 +515,14 @@ class Comando(unittest.TestCase):
         self.assertIn("Sorocaba", s)
         self.assertIn("Sem resposta do IBGE", s)
 
-    def test_para_o_ibge_vai_so_o_codigo_e_a_copia_fica_em_minha_familia(self):
+    def test_para_o_ibge_vai_so_o_codigo_e_a_copia_fica_em_minha_familia(
+        self,
+    ) -> None:
         pedidos = []
 
-        def finge(pedido, timeout):
+        def finge(
+            pedido: urllib.request.Request, timeout: float
+        ) -> io.BytesIO:
             pedidos.append(pedido.full_url)
             return io.BytesIO(
                 json.dumps(
@@ -552,7 +561,7 @@ class Comando(unittest.TestCase):
             pedidos,
         )
 
-    def test_sem_minha_familia_nao_cria_pasta(self):
+    def test_sem_minha_familia_nao_cria_pasta(self) -> None:
         with (
             tempfile.TemporaryDirectory() as d,
             mock.patch.object(
@@ -574,19 +583,19 @@ class Comando(unittest.TestCase):
             self.assertTrue(lugar.baixa(VOTORANTIM)["FORMACAO_ADMINISTRATIVA"])
             self.assertEqual(list(Path(d).iterdir()), [])
 
-    def test_nao_achou_sugere_nome_parecido(self):
+    def test_nao_achou_sugere_nome_parecido(self) -> None:
         with self.assertRaises(SystemExit) as c:
             roda("Vitorantim, SP")
         self.assertIn("Votorantim (SP)", str(c.exception))
 
-    def test_ano_impossivel(self):
+    def test_ano_impossivel(self) -> None:
         with (
             self.assertRaises(SystemExit),
             contextlib.redirect_stderr(io.StringIO()),
         ):
             roda("Votorantim, SP", "--ano", "193")
 
-    def test_uf_por_extenso_e_estado_desconhecido(self):
+    def test_uf_por_extenso_e_estado_desconhecido(self) -> None:
         self.assertEqual(
             lugar.separa("Votorantim", "São Paulo"), ("Votorantim", "SP")
         )

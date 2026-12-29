@@ -1,26 +1,21 @@
 #!/usr/bin/env python3
-(
-    """Tira o texto de um PDF ou de uma foto, página por página, """
-    """para usar em buscar_texto.py.\n"""
-    """\n"""
-    """Usa o que houver no computador:\n"""
-    """  - pdftotext (pacote poppler), em qualquer sistema, para """
-    """PDF com texto;\n"""
-    """  - no Mac, o leitor do próprio sistema, sem instalar nada.\n"""
-    """Com --ocr (ou quando a entrada for imagem: JPG, PNG, TIF, """
-    """WebP, HEIC):\n"""
-    """  - no Mac, usa o leitor do sistema (pede as ferramentas """
-    """de desenvolvedor da Apple);\n"""
-    """  - em Linux e Windows, usa ocrmypdf (para PDF) ou """
-    """tesseract (para imagem).\n"""
-    """\n"""
-    """Uso:\n"""
-    """  python3 pdf_texto.py livro.pdf livro.txt\n"""
-    """  python3 pdf_texto.py livro.pdf livro.txt --de 10 --ate 40\n"""
-    """  python3 pdf_texto.py livro.pdf livro.txt --ocr """
-    """--sem-cortar\n"""
-    """  python3 pdf_texto.py certidao.jpg certidao.txt\n"""
-)
+"""Extrai o texto de PDFs e imagens para busca com buscar_texto.py.
+
+Usa o que houver no computador:
+  - pdftotext (pacote poppler), em qualquer sistema, para PDF com texto;
+  - no Mac, o leitor do próprio sistema, sem instalar nada.
+Com --ocr (ou quando a entrada for imagem: JPG, PNG, TIF, WebP, HEIC):
+  - no Mac, usa o leitor do sistema com as ferramentas de desenvolvimento;
+  - em Linux e Windows, usa ocrmypdf (para PDF) ou tesseract (para imagem).
+
+Uso:
+  python3 pdf_texto.py livro.pdf livro.txt
+  python3 pdf_texto.py livro.pdf livro.txt --de 10 --ate 40
+  python3 pdf_texto.py livro.pdf livro.txt --ocr --sem-cortar
+  python3 pdf_texto.py certidao.jpg certidao.txt
+"""
+
+from __future__ import annotations
 
 import argparse
 import re
@@ -28,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -54,7 +50,16 @@ JXA = (
 )
 
 
-def rodar(comando, timeout=None):
+def rodar(comando: Sequence[str], timeout: float | None = None) -> None:
+    """Executa um programa de extração e mostra os avisos do Swift.
+
+    Args:
+        comando: Executável seguido dos argumentos, em itens separados.
+        timeout: Limite em segundos ou None para aguardar sem limite.
+
+    Raises:
+        SystemExit: Se o programa exceder o prazo ou indicar falha.
+    """
     try:
         r = subprocess.run(
             comando,
@@ -76,9 +81,15 @@ def rodar(comando, timeout=None):
         print("AVISO:", r.stderr.strip()[-300:])
 
 
-def contar_paginas_pdf(entrada):
-    """
-    Descobre o total de páginas de um PDF sem instalar bibliotecas extras.
+def contar_paginas_pdf(entrada: str | Path) -> int | None:
+    """Consulta o total de páginas com pdfinfo, qpdf ou o próprio PDF.
+
+    Args:
+        entrada: Caminho do PDF.
+
+    Returns:
+        Número de páginas ou None quando não foi possível obtê-lo. Sem os
+        utilitários externos, usa a maior contagem encontrada no arquivo.
     """
     if shutil.which("pdfinfo") is not None:
         r = subprocess.run(
@@ -117,7 +128,30 @@ def contar_paginas_pdf(entrada):
     return max(contagens) if contagens else None
 
 
-def montar_comando_ocr(entrada, saida, args, mac, tmp=None):
+def montar_comando_ocr(
+    entrada: Path,
+    saida: Path,
+    args: argparse.Namespace,
+    mac: bool,
+    tmp: str | Path | None = None,
+) -> list[str]:
+    """Prepara o comando de reconhecimento de texto sem executá-lo.
+
+    Args:
+        entrada: Caminho da imagem ou do PDF.
+        saida: Caminho de destino do texto.
+        args: Opções de leitura, recorte e intervalo de páginas.
+        mac: Indica se o leitor do macOS pode ser usado.
+        tmp: Pasta temporária para o PDF gerado pelo OCRmyPDF.
+
+    Returns:
+        Lista com o executável e seus argumentos.
+
+    Raises:
+        ValueError: Se o OCRmyPDF precisar de uma pasta e tmp for None.
+        SystemExit: Se faltar um leitor ou não for possível determinar
+            um intervalo válido para o OCRmyPDF.
+    """
     eh_imagem = entrada.suffix.lower() in IMAGENS
     if mac and shutil.which("swift") is not None:
         cmd = ["swift", str(AQUI / "ocr_mac.swift"), str(entrada), str(saida)]
@@ -181,10 +215,16 @@ def montar_comando_ocr(entrada, saida, args, mac, tmp=None):
     )
 
 
-def marcar_paginas(saida, pagina_inicial=1, de_ocrmypdf=False):
-    """
-    Regrava o texto com marcadores '=== pN' para preservar o número real da
-    página do PDF.
+def marcar_paginas(
+    saida: Path, pagina_inicial: int = 1, de_ocrmypdf: bool = False
+) -> None:
+    """Regrava o arquivo com marcadores de página como "=== p12".
+
+    Args:
+        saida: Caminho do texto a atualizar em UTF-8.
+        pagina_inicial: Número do primeiro bloco na contagem sequencial.
+        de_ocrmypdf: Permite usar os avisos do OCRmyPDF sobre páginas
+            omitidas para retomar a numeração original.
     """
     texto = saida.read_text("utf-8", errors="replace")
     partes = texto.split("\f")
@@ -210,7 +250,12 @@ def marcar_paginas(saida, pagina_inicial=1, de_ocrmypdf=False):
     saida.write_text("\n".join(blocos), "utf-8")
 
 
-def main(argv=None):
+def main(argv: Sequence[str] | None = None) -> None:
+    """Extrai o texto do documento conforme as opções do comando.
+
+    Args:
+        argv: Argumentos sem o nome do programa ou None para usar sys.argv.
+    """
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument(
         "pdf", help="arquivo PDF ou imagem (JPG, PNG, TIF, WebP, HEIC)"

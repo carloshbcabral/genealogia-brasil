@@ -1,3 +1,7 @@
+"""Testa a importação, a exportação e a privacidade de GEDCOM."""
+
+from __future__ import annotations
+
 import contextlib
 import io
 import json
@@ -89,14 +93,30 @@ GED_EXEMPLO = """0 HEAD
 """
 
 
+def pessoa_ged(identificador: str) -> gedcom.PessoaGed:
+    """Cria uma ficha neutra para isolar os campos de cada teste."""
+    return {
+        "id": identificador,
+        "nome": "",
+        "outros_nomes": [],
+        "sexo": "",
+        "nasc": None,
+        "morte": None,
+        "notas": [],
+        "fontes": [],
+        "famc": [],
+        "fams": [],
+    }
+
+
 class Gedcom(unittest.TestCase):
     # O Python 3.9 ainda não tem typing.override.
-    def setUp(self):  # ty: ignore[missing-override-decorator]
+    def setUp(self) -> None:  # ty: ignore[missing-override-decorator]
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.pasta = Path(self.tmp.name)
 
-    def test_continuacoes_e_prioridade_dos_eventos(self):
+    def test_continuacoes_e_prioridade_dos_eventos(self) -> None:
         texto = """0 @N@ NOTE registro
 1 CONT
 1 CONC seguinte
@@ -118,17 +138,21 @@ class Gedcom(unittest.TestCase):
         self.assertEqual(
             pessoa["notas"], ["registro\nseguinte", "fim\noutralinha"]
         )
+        if pessoa["nasc"] is None or pessoa["morte"] is None:
+            self.fail("Faltam os eventos de nascimento ou sepultamento")
         self.assertEqual(pessoa["nasc"]["ano"], 1891)
         self.assertEqual(pessoa["nasc"]["lugar"], "")
         self.assertEqual(pessoa["morte"]["tag"], "BURI")
 
-    def test_homonimos_na_protecao_de_notas(self):
-        pessoas = {
+    def test_homonimos_na_protecao_de_notas(self) -> None:
+        pessoas: gedcom.Pessoas = {
             "1": {
+                **pessoa_ged("1"),
                 "nome": "Rita Curió",
                 "outros_nomes": ["Rita Ipê Jatobá", "Clara Bem-te-vi"],
             },
             "2": {
+                **pessoa_ged("2"),
                 "nome": "Rita Curió da Mata",
                 "outros_nomes": ["Rita Ipê", "Rita Curió"],
             },
@@ -142,7 +166,7 @@ class Gedcom(unittest.TestCase):
         self.assertTrue(cita("rita de curio"))
         self.assertFalse(cita("Rita de outra família"))
 
-    def test_parse_datas(self):
+    def test_parse_datas(self) -> None:
         self.assertEqual(
             gedcom.parse_data_ged("12 NOV 1899"),
             (1899, "12/11/1899", "12/11/1899"),
@@ -211,7 +235,7 @@ class Gedcom(unittest.TestCase):
             gedcom._anos_para_ged("1850\u20131910"), ("1850", "1910", False)
         )
 
-    def test_data_por_extenso_nao_perde_dia_nem_mes(self):
+    def test_data_por_extenso_nao_perde_dia_nem_mes(self) -> None:
         for texto, espera in [
             ("12 de março de 1890", "12 MAR 1890"),
             ("1º de Março de 1890", "1 MAR 1890"),
@@ -233,7 +257,7 @@ class Gedcom(unittest.TestCase):
             ano, _, texto = gedcom.parse_data_ged(ged)
             self.assertEqual(gedcom.para_data_ged(None, ano, texto), ged)
 
-    def test_data_por_extenso_no_resumo_do_irmao(self):
+    def test_data_por_extenso_no_resumo_do_irmao(self) -> None:
         for texto, espera in [
             ("nasceu em março de 1890", ("MAR 1890", "", False)),
             (
@@ -244,7 +268,7 @@ class Gedcom(unittest.TestCase):
         ]:
             self.assertEqual(gedcom._anos_para_ged(texto), espera, texto)
 
-    def test_importar_protege_vivos_e_marca_implexo(self):
+    def test_importar_protege_vivos_e_marca_implexo(self) -> None:
         arq = self.pasta / "fam.ged"
         arq.write_text(GED_EXEMPLO, "utf-8")
         csv_out = self.pasta / "nomes.csv"
@@ -303,7 +327,7 @@ class Gedcom(unittest.TestCase):
         self.assertEqual(len(docs), 1)
         self.assertIn("Casamento de Bento Jatobá", docs[0]["titulo"])
 
-    def test_exportar_exemplo_e_sem_vivos(self):
+    def test_exportar_exemplo_e_sem_vivos(self) -> None:
         normal = self.pasta / "exemplo.ged"
         r1 = gedcom.exportar(EXEMPLO, normal, sem_vivos=False, hoje=HOJE)
         self.assertGreater(r1["pessoas"], 10)
@@ -324,7 +348,7 @@ class Gedcom(unittest.TestCase):
         self.assertIn("Pessoa /viva/", txt2)
         self.assertIn("Otávio /Jequitibá/", txt2)
 
-    def test_exportar_implexo_sem_duplicar_indi(self):
+    def test_exportar_implexo_sem_duplicar_indi(self) -> None:
         dados = self.pasta / "imp"
         dados.mkdir()
         (dados / "pessoas.json").write_text(
@@ -384,10 +408,21 @@ class Gedcom(unittest.TestCase):
         self.assertNotIn("0 @I6@ INDI", txt)
         self.assertEqual(txt.count("1 HUSB @I4@"), 2)
 
-    def test_data_em_duvida_continua_em_duvida_no_resumo(self):
-        def evento(tag, ged):
-            ano, _, texto = gedcom.parse_data_ged(ged)
-            return {"tag": tag, "ano": ano, "texto": texto} if ged else None
+    def test_data_em_duvida_continua_em_duvida_no_resumo(self) -> None:
+        def evento(tag: str, ged: str) -> gedcom.EventoGed | None:
+            ano, data, texto = gedcom.parse_data_ged(ged)
+            return (
+                {
+                    "tag": tag,
+                    "ano": ano,
+                    "texto": texto,
+                    "data": data,
+                    "lugar": "",
+                    "val": "",
+                }
+                if ged
+                else None
+            )
 
         for nasc, morte, resumo, volta in (
             ("1859", "1921", "1859 a 1921", ("1859", "1921")),
@@ -421,7 +456,8 @@ class Gedcom(unittest.TestCase):
                 ("1859", "BEF 1922"),
             ),
         ):
-            pessoa = {
+            pessoa: gedcom.PessoaGed = {
+                **pessoa_ged("1"),
                 "sexo": "M",
                 "nasc": evento("BIRT", nasc),
                 "morte": evento("DEAT", morte),
@@ -430,7 +466,8 @@ class Gedcom(unittest.TestCase):
             self.assertEqual(
                 gedcom._anos_para_ged(resumo), (*volta, False), resumo
             )
-        batizada = {
+        batizada: gedcom.PessoaGed = {
+            **pessoa_ged("2"),
             "sexo": "F",
             "nasc": evento("CHR", "ABT 1859"),
             "morte": evento("DEAT", "BEF 1921"),
@@ -440,7 +477,7 @@ class Gedcom(unittest.TestCase):
             "batizada por volta de 1859, morreu antes de 1921",
         )
 
-    def test_decodificar_ansel(self):
+    def test_decodificar_ansel(self) -> None:
         bruto = (
             b"0 HEAD\n1 CHAR ANSEL\n0 @I1@ INDI\n"
             b"1 NAME Jo\xe4ao /Curi\xe2o/\n0 TRLR\n"
@@ -451,7 +488,7 @@ class Gedcom(unittest.TestCase):
 
     def test_importar_nao_sobrescreve_sem_flag_e_faz_backup_com_substituir(
         self,
-    ):
+    ) -> None:
         arq_com_fonte = self.pasta / "com.ged"
         arq_com_fonte.write_text(GED_EXEMPLO, "utf-8")
         arv = self.pasta / "arvore"
@@ -495,11 +532,13 @@ class Gedcom(unittest.TestCase):
             substituir=True,
             hoje=HOJE,
         )
-        self.assertTrue(r["backup"])
-        self.assertTrue((Path(r["backup"]) / "pessoas.json").exists())
-        self.assertTrue((Path(r["backup"]) / "documentos.json").exists())
-        self.assertTrue((Path(r["backup"]) / "familia.json").exists())
-        self.assertTrue((Path(r["backup"]) / "historias.json").exists())
+        backup = r["backup"]
+        if backup is None or not backup:
+            self.fail("A substituição não gerou backup")
+        self.assertTrue((Path(backup) / "pessoas.json").exists())
+        self.assertTrue((Path(backup) / "documentos.json").exists())
+        self.assertTrue((Path(backup) / "familia.json").exists())
+        self.assertTrue((Path(backup) / "historias.json").exists())
         self.assertFalse((arv / "familia.json").exists())
         self.assertFalse((arv / "historias.json").exists())
         self.assertEqual(
@@ -522,10 +561,15 @@ class Gedcom(unittest.TestCase):
             hoje=HOJE,
         )
         self.assertNotEqual(r["backup"], r2["backup"])
-        self.assertTrue(Path(r["backup"]).exists())
-        self.assertTrue(Path(r2["backup"]).exists())
+        self.assertTrue(Path(backup).exists())
+        segundo = r2["backup"]
+        if segundo is None or not segundo:
+            self.fail("A segunda substituição não gerou backup")
+        self.assertTrue(Path(segundo).exists())
 
-    def test_importar_trata_bet_deat_n_e_casamento_recente_como_vivos(self):
+    def test_importar_trata_bet_deat_n_e_casamento_recente_como_vivos(
+        self,
+    ) -> None:
         ged = """0 HEAD
 0 @I1@ INDI
 1 NAME Beto /Jatobá/
@@ -574,7 +618,7 @@ class Gedcom(unittest.TestCase):
         self.assertIn("Finado Aroeira", presentes)
         self.assertIn("CasadoCem Sabiá", presentes)
 
-    def test_importar_olha_netos_de_quem_nao_tem_data(self):
+    def test_importar_olha_netos_de_quem_nao_tem_data(self) -> None:
         ged = """0 HEAD
 0 @I1@ INDI
 1 NAME AvoAntiga /Curió/
@@ -632,7 +676,7 @@ class Gedcom(unittest.TestCase):
         self.assertNotIn("AvoRecente Ipê", presentes)
         self.assertNotIn("Laço Imbuia", presentes)
 
-    def test_importar_conta_obito_antigo_de_filho_sem_nascimento(self):
+    def test_importar_conta_obito_antigo_de_filho_sem_nascimento(self) -> None:
         ged = """0 HEAD
 0 @I1@ INDI
 1 NAME PaiDeMorto /Sabiá/
@@ -667,7 +711,9 @@ class Gedcom(unittest.TestCase):
         # "Depois de 1900" não tem teto: o filho pode ter morrido há pouco
         self.assertNotIn("PaiSemTeto Aroeira", presentes)
 
-    def test_exportar_anos_reserva_casamento_correto_irmaos_e_sufixo(self):
+    def test_exportar_anos_reserva_casamento_correto_irmaos_e_sufixo(
+        self,
+    ) -> None:
         self.assertEqual(
             gedcom._nome_ged("Bento Curió Filho"), "Bento /Curió/ Filho"
         )
@@ -761,8 +807,8 @@ class Gedcom(unittest.TestCase):
         self.assertIn("1 MARR\n2 DATE 1890", fam_rita)
         self.assertIn("1 MARR\n2 DATE 1905", fam_ana)
 
-    def test_raiz_no_empate_e_a_primeira_do_arquivo(self):
-        def raiz(*datas):
+    def test_raiz_no_empate_e_a_primeira_do_arquivo(self) -> None:
+        def raiz(*datas: str) -> str | None:
             ged = (
                 "0 HEAD\n"
                 + "".join(
@@ -779,7 +825,7 @@ class Gedcom(unittest.TestCase):
         self.assertEqual(raiz("", "", ""), "@I1@")
         self.assertEqual(raiz("1990", "2001", "2001"), "@I2@")
 
-    def test_cli_importar_diz_de_quem_a_arvore_parte(self):
+    def test_cli_importar_diz_de_quem_a_arvore_parte(self) -> None:
         arq = self.pasta / "raiz.ged"
         arq.write_text(
             "0 HEAD\n0 @I1@ INDI\n1 NAME Clara /Sabiá/\n1 BIRT\n2 DATE 1980\n"
@@ -788,7 +834,7 @@ class Gedcom(unittest.TestCase):
         )
         arv = str(self.pasta / "arv_raiz")
 
-        def roda(*extra):
+        def roda(*extra: str) -> str:
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
                 gedcom.main(
@@ -803,7 +849,7 @@ class Gedcom(unittest.TestCase):
         self.assertIn("a árvore parte de Clara Sabiá (@I1@).", saida)
         self.assertNotIn("Escolhi", saida)
 
-    def test_cli_exportar_imprime_avisos_de_privacidade(self):
+    def test_cli_exportar_imprime_avisos_de_privacidade(self) -> None:
         dados = self.pasta / "homonimo"
         dados.mkdir()
         (dados / "pessoas.json").write_text(
@@ -837,7 +883,7 @@ class Gedcom(unittest.TestCase):
         self.assertIn("aviso:", buf.getvalue())
         self.assertIn("primeiro nome", buf.getvalue())
 
-    def test_notas_referencia_e_quebra_conc_preservam_espacos(self):
+    def test_notas_referencia_e_quebra_conc_preservam_espacos(self) -> None:
         ged = """0 HEAD
 0 @I1@ INDI
 1 NAME Bento /Jatobá/
@@ -877,7 +923,9 @@ class Gedcom(unittest.TestCase):
         indis, _, _ = gedcom.parse_gedcom(ged_rt)
         self.assertEqual(indis["@I1@"]["notas"][0], texto_longo)
 
-    def test_importar_evento_vazio_nao_esconde_chr_buri_e_aft_nao_mata(self):
+    def test_importar_evento_vazio_nao_esconde_chr_buri_e_aft_nao_mata(
+        self,
+    ) -> None:
         ged = """0 HEAD
 0 @I1@ INDI
 1 NAME Batizado /Jatobá/
@@ -943,7 +991,7 @@ class Gedcom(unittest.TestCase):
 
     def test_casamento_exige_sobrenome_e_datas_na_canonica_orfa(
         self,
-    ):
+    ) -> None:
         dados = self.pasta / "marias"
         dados.mkdir()
         (dados / "pessoas.json").write_text(
@@ -1194,17 +1242,30 @@ GED_VIVOS = (
 
 class Privacidade(unittest.TestCase):
     # O Python 3.9 ainda não tem typing.override.
-    def setUp(self):  # ty: ignore[missing-override-decorator]
+    def setUp(self) -> None:  # ty: ignore[missing-override-decorator]
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.pasta = Path(self.tmp.name)
 
-    def importa(self, ged, **kw):
+    def importa(
+        self,
+        ged: str | bytes,
+        *,
+        para_nomes: Path | None = None,
+        para_arvore: Path | None = None,
+        raiz_id: str | None = None,
+    ) -> gedcom.ResumoImportacao:
         arq = self.pasta / "x.ged"
         arq.write_bytes(ged if isinstance(ged, bytes) else ged.encode("utf-8"))
-        return gedcom.importar(arq, hoje=HOJE, **kw)
+        return gedcom.importar(
+            arq,
+            hoje=HOJE,
+            para_nomes=para_nomes,
+            para_arvore=para_arvore,
+            raiz_id=raiz_id,
+        )
 
-    def test_nota_que_cita_vivo_fora_da_linha_direta_nao_vaza(self):
+    def test_nota_que_cita_vivo_fora_da_linha_direta_nao_vaza(self) -> None:
         dados = self.pasta / "arvore" / "dados"
         r = self.importa(GED_VIVOS, para_arvore=dados, raiz_id="@I1@")
         self.assertEqual(r["textos_retirados"], 4)
@@ -1226,8 +1287,8 @@ class Privacidade(unittest.TestCase):
             self.assertIn("Era ferreiro", texto)
             self.assertIn("O pai se chamava Bento Jatobá", texto)
 
-    def test_filho_sem_data_de_quem_morreu_ha_mais_de_110_anos(self):
-        def filho_de(morte_do_pai, nascimento=""):
+    def test_filho_sem_data_de_quem_morreu_ha_mais_de_110_anos(self) -> None:
+        def filho_de(morte_do_pai: str, nascimento: str = "") -> int:
             return self.importa(
                 "0 HEAD\n0 @I1@ INDI\n1 NAME Gaspar /Sabiá/\n1 DEAT\n2 DATE "
                 + morte_do_pai
@@ -1248,7 +1309,7 @@ class Privacidade(unittest.TestCase):
         self.assertEqual(filho_de("AFT 1868"), 1)
         self.assertEqual(filho_de("1868", "1 BIRT\n2 DATE 1950\n"), 1)
 
-    def test_batismo_e_enterro_nao_viram_nascimento_e_morte(self):
+    def test_batismo_e_enterro_nao_viram_nascimento_e_morte(self) -> None:
         dados = self.pasta / "arvore" / "dados"
         self.importa(GED_VIVOS, para_arvore=dados, raiz_id="@I1@")
         ficha = next(
@@ -1275,7 +1336,7 @@ class Privacidade(unittest.TestCase):
         self.assertNotIn("1 BIRT", bloco)
         self.assertIn("1 DEAT Y\n1 BURI\n2 DATE 3 MAR 1940", bloco)
 
-    def test_xaras_com_codigos_diferentes_sao_duas_linhas(self):
+    def test_xaras_com_codigos_diferentes_sao_duas_linhas(self) -> None:
         ged = (
             "0 HEAD\n"
             + "".join(
@@ -1292,7 +1353,7 @@ class Privacidade(unittest.TestCase):
         self.importa(ged, para_nomes=csv)  # de novo: não dobra
         self.assertEqual(len(nomes.ler(csv)), 2)
 
-    def test_le_utf16(self):
+    def test_le_utf16(self) -> None:
         csv = self.pasta / "nomes.csv"
         self.importa(
             (

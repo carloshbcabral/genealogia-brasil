@@ -1,27 +1,25 @@
 #!/usr/bin/env python3
-(
-    """Que papel falta de cada pessoa da família, e por qual começar.\n"""
-    """\n"""
-    """Quem já morreu deixou três papéis que costumam dizer os pais: o """
-    """do nascimento (batismo ou registro), o do casamento\n"""
-    """e o do óbito. O script junta a árvore, o índice de papéis e o """
-    """diário de buscas e diz o que já está em casa, o que só\n"""
-    """foi visto em índice e o que falta. O papel que tira mais dúvida """
-    """de uma vez vem primeiro.\n"""
-    """\n"""
-    """  python3 ferramentas/faltam.py                           os dez """
-    """que mais ajudam agora\n"""
-    """  python3 ferramentas/faltam.py --todos                   uma """
-    """linha por pessoa, com os três papéis\n"""
-    """  python3 ferramentas/faltam.py --pessoa "Bento Jatobá"   tudo de """
-    """uma pessoa\n"""
-    """  python3 ferramentas/faltam.py --dados exemplo/arvore/dados\n"""
-    """\n"""
-    """Lê minha-familia/arvore/dados/, arquivos.csv e buscas.csv. Ainda """
-    """não há árvore? Usa minha-familia/nomes.csv. Não muda\n"""
-    """nenhum arquivo e não acessa a internet. Gente viva, ou que pode """
-    """estar viva, fica de fora.\n"""
-)
+"""Identifica quais documentos da família ainda vale a pena procurar.
+
+Compara registros de nascimento ou batismo, casamento e óbito com o
+índice de documentos e o diário de buscas. Distingue os documentos já
+guardados dos encontrados apenas em índices. Por padrão, mostra os dez
+que podem esclarecer mais dúvidas.
+
+    python3 ferramentas/faltam.py
+    python3 ferramentas/faltam.py --todos
+    python3 ferramentas/faltam.py --pessoa "Bento Jatobá"
+    python3 ferramentas/faltam.py --dados exemplo/arvore/dados
+
+Use --todos para ver uma linha por pessoa e --pessoa para consultar
+os detalhes individuais. A opção --dados indica a pasta da árvore.
+
+A consulta lê minha-familia/arvore/dados/, arquivos.csv e buscas.csv.
+Na ausência da árvore, usa minha-familia/nomes.csv. Omite quem pode
+estar vivo, preserva os arquivos e funciona sem internet.
+"""
+
+from __future__ import annotations
 
 import argparse
 import datetime as dt
@@ -29,7 +27,9 @@ import functools
 import json
 import re
 import sys
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
+from typing import TypedDict
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
@@ -39,6 +39,43 @@ import auditar  # noqa: E402
 import buscas  # noqa: E402
 import monta  # noqa: E402
 import nomes  # noqa: E402
+
+Linha = dict[str, str]
+Papel = tuple[str, bool, bool]
+
+
+class Item(TypedDict, total=False):
+    pos: int | None
+    fato: str
+    titulo: str
+    situacao: str
+    frase: str
+    de: int | None
+    ate: int | None
+    como: str
+    lugar: str
+    onde: str
+    peso: int
+    porque: list[str]
+    antes: str
+    extra: bool
+    _ano: int
+
+
+class Pessoa(TypedDict):
+    pos: int | None
+    nome: str
+    anos: str
+    papeis: dict[str, str]
+
+
+class Relatorio(TypedDict, total=False):
+    titulo: str
+    pessoas: list[Pessoa]
+    vivos: int
+    sem_data: int
+    papeis: list[Item]
+
 
 CASA = AQUI.parent / "minha-familia"
 FONTES = AQUI.parent / "fontes"
@@ -160,13 +197,12 @@ ORDEM = {"indice": 0, "achado": 0, "metade": 1, "nunca": 2, "zero": 3}
 # ---------- as pessoas ----------
 
 
-def ano(bloco, texto="", morte=False):
-    """
-    (ano, é aproximado?) do bloco nasc ou morte da ficha, ou do resumo "1901
-    a 1980".
-    """
+def ano(
+    bloco: object, texto: str | None = "", morte: bool = False
+) -> tuple[int | None, bool]:
+    """Extrai o ano da ficha ou do resumo e indica se é aproximado."""
     a, aprox, _ = auditar._ano_e_aprox(
-        bloco, texto, "morte" if morte else "nasc"
+        bloco, texto or "", "morte" if morte else "nasc"
     )
     return a, aprox
 
@@ -174,7 +210,7 @@ def ano(bloco, texto="", morte=False):
 class Arvore:
     """A árvore lida uma vez, com quem é quem e quem está vivo."""
 
-    def __init__(self, pasta, hoje=HOJE):
+    def __init__(self, pasta: Path | str, hoje: int = HOJE) -> None:
         pasta, avisos = Path(pasta), []
         bf = monta.le(pasta, "familia.json", None, avisos)
         self.titulo, self.hoje = bf.get("titulo") or "Sua família", hoje
@@ -220,20 +256,17 @@ class Arvore:
             d
             for d, g in grupos.items()
             if any(x.get("vivo") is True for x in g)
-            or monta.parece_viva_grupo(g, self.docs, hoje)
+            or monta.parece_viva_grupo(g, self.docs, hoje) is not None
         }
         self.fracos = {
             x["pos"]: x for x in auditar.auditar(pasta, hoje)["passos_fracos"]
         }
 
-    def e_fora(self, pos):
+    def e_fora(self, pos: int) -> bool:
         return any(pos >> i in self.fora for i in range(pos.bit_length()))
 
-    def dono(self, pos):
-        """
-        A mesma pessoa pode estar em duas posições (mesmo_que). Vale a
-        primeira ficha, e é acima dela que estão os pais.
-        """
+    def dono(self, pos: int) -> int:
+        """Localiza a ficha principal quando a pessoa ocupa várias posições."""
         if pos not in self.p:
             filho = self.dono(pos >> 1) if pos > 1 else pos
             return (
@@ -248,27 +281,30 @@ class Arvore:
             and pos not in vistos
         ):
             vistos.add(pos)
-            pos = self.p[pos]["mesmo_que"]
+            destino = self.p[pos]["mesmo_que"]
+            if not isinstance(destino, int):
+                break
+            pos = destino
         return pos
 
-    def mortos(self):
+    def mortos(self) -> list[int]:
         return [
             q
             for q in sorted(self.p)
             if self.dono(q) == q and q not in self.vivas
         ]
 
-    def nome(self, pos):
+    def nome(self, pos: int) -> str:
         return str(self.p[pos].get("nome") or f"posição {pos}")
 
-    def nomes(self, pos):
+    def nomes(self, pos: int) -> list[str]:
         return [
             self.nome(pos),
             *map(str, monta.lista(self.p[pos].get("outros_nomes"))),
         ]
 
-    def lugar(self, slug):
-        if not slug:
+    def lugar(self, slug: str | None) -> Linha | None:
+        if slug is None or slug == "":
             return None
         x = self.lugares.get(slug) or {}
         return {
@@ -276,11 +312,8 @@ class Arvore:
             "regiao": x.get("regiao") or "",
         }
 
-    def caminho_fraco(self, pos):
-        """
-        O primeiro passo fraco entre a raiz e a pessoa. Antes de subir por
-        ela, é ele que falta provar.
-        """
+    def caminho_fraco(self, pos: int) -> int | None:
+        """Localiza o primeiro vínculo incerto entre a raiz e a pessoa."""
         q = pos
         fracos = []
         while q > 1:
@@ -293,11 +326,8 @@ class Arvore:
 # ---------- quando e onde ----------
 
 
-def filhos(a, pos):
-    """
-    Anos em que nasceram os filhos: o da linha e os irmãos dele que são dos
-    dois pais.
-    """
+def filhos(a: Arvore, pos: int) -> list[int]:
+    """Reúne os anos de nascimento dos filhos do casal."""
     f = a.p.get(pos >> 1) or {}
     if (pos >> 1) in a.vivas:  # da pessoa viva não se usa nem a data
         return []
@@ -311,20 +341,20 @@ def filhos(a, pos):
     todos = [ano(f.get("nasc"), f.get("anos"))[0]] + [
         nasceu
         for nasceu, morreu in irmaos
-        if nasceu and (morreu or nasceu <= a.hoje - nomes.VIVO)
+        if nasceu is not None
+        and (morreu is not None or nasceu <= a.hoje - nomes.VIVO)
     ]
-    return sorted(x for x in todos if x)
+    return sorted(x for x in todos if x is not None)
 
 
-def fatos_da_ficha(p):
+def fatos_da_ficha(p: Mapping[str, object]) -> list[dict[str, object]]:
     return [f for f in monta.lista(p.get("fatos")) if isinstance(f, dict)]
 
 
-def janela(a, pos, fato):
-    """
-    (de, até, como sabe, lugar). como: "" quando está na ficha, ou a conta
-    que foi feita.
-    """
+def janela(
+    a: Arvore, pos: int, fato: str
+) -> tuple[int | None, int | None, str, Linha | None]:
+    """Estima o período e o lugar do fato e indica como foram obtidos."""
     p, crias = a.p[pos], filhos(a, pos)
     nasc, n_aprox = ano(p.get("nasc"), p.get("anos"))
     n_lugar = (
@@ -333,7 +363,7 @@ def janela(a, pos, fato):
         else None
     )
     if fato == "nascimento":
-        if nasc:
+        if nasc is not None:
             return (
                 (nasc - 5, nasc + 5, f"por volta de {nasc}", a.lugar(n_lugar))
                 if n_aprox
@@ -356,7 +386,7 @@ def janela(a, pos, fato):
             if isinstance(p.get("morte"), dict)
             else None
         )
-        if morte:
+        if morte is not None:
             return (
                 (
                     morte - 5,
@@ -374,7 +404,7 @@ def janela(a, pos, fato):
                 *crias,
                 *(monta.ano_de(f.get("ano")) for f in fatos_da_ficha(p)),
             ]
-            if x
+            if isinstance(x, int) and x != 0
         ]
         return (
             (
@@ -388,25 +418,31 @@ def janela(a, pos, fato):
         )
     par = a.p.get(pos ^ 1) or {}
     for f in fatos_da_ficha(p) + fatos_da_ficha(par):
-        if CASOU.search(str(f.get("texto") or "")) and monta.ano_de(
-            f.get("ano")
+        ano_casamento = monta.ano_de(f.get("ano"))
+        if (
+            CASOU.search(str(f.get("texto") or ""))
+            and isinstance(ano_casamento, int)
+            and ano_casamento
         ):
+            slug = f.get("lugar")
             return (
-                monta.ano_de(f["ano"]),
-                monta.ano_de(f["ano"]),
+                ano_casamento,
+                ano_casamento,
                 "",
-                a.lugar(f.get("lugar")),
+                a.lugar(slug if isinstance(slug, str) else None),
             )
     # sem o dia do casamento, os palpites são a terra da noiva e o lugar
     # onde nasceu o filho
     perto_dela = [
-        a.lugar(x["nasc"]["lugar"])
+        local
         for x in (
             a.p.get(pos | 1),
             None if (pos >> 1) in a.vivas else a.p.get(pos >> 1),
             p,
         )
-        if x and isinstance(x.get("nasc"), dict) and x["nasc"].get("lugar")
+        if x is not None
+        and isinstance(x.get("nasc"), dict)
+        and (local := a.lugar(x["nasc"].get("lugar"))) is not None
     ]
     palpites = list(dict.fromkeys(x["nome"] for x in perto_dela))[:2]
     lugar = (
@@ -417,7 +453,9 @@ def janela(a, pos, fato):
     if not crias:
         return None, None, "", lugar
     idade = [
-        x + 14 for x in (nasc, ano(par.get("nasc"), par.get("anos"))[0]) if x
+        x + 14
+        for x in (nasc, ano(par.get("nasc"), par.get("anos"))[0])
+        if x is not None
     ]
     return (
         min(max([crias[0] - 20, *idade]), crias[0]),
@@ -427,7 +465,7 @@ def janela(a, pos, fato):
     )
 
 
-def no_brasil(lugar):
+def no_brasil(lugar: Linha | None) -> str | None:
     """O apelido do estado, "" quando não se sabe, None quando é outro país."""
     r = arquivos.apelido(
         (lugar or {}).get("regiao", "").split(",")[0]
@@ -435,11 +473,13 @@ def no_brasil(lugar):
     return UFS.get(r, r) if not r or r in UFS or r in UFS.values() else None
 
 
-def onde(fato, de, ate, lugar):
+def onde(
+    fato: str, de: int | None, ate: int | None, lugar: Linha | None
+) -> str:
     estado = no_brasil(lugar)
     if estado is None:
         return (
-            f"fora do Brasil ({lugar['regiao']}). Veja "
+            f"fora do Brasil ({(lugar or {})['regiao']}). Veja "
             "metodos/11-imigrantes.md"
         )
     igreja, cartorio = {
@@ -449,9 +489,9 @@ def onde(fato, de, ate, lugar):
     }[fato]
     r = (
         f"{cartorio} e {igreja}"
-        if de and de >= CIVIL
+        if de is not None and de >= CIVIL
         else igreja
-        if ate and ate < CIVIL
+        if ate is not None and ate < CIVIL
         else f"{igreja} e, de {CIVIL} em diante, {cartorio}"
     )
     guia = (
@@ -468,12 +508,12 @@ def onde(fato, de, ate, lugar):
 
 
 @functools.cache
-def sons(texto):
+def sons(texto: str) -> tuple[str, ...]:
     """Como as palavras do nome soam: Jathobá e Jatobá são o mesmo."""
     return tuple(buscas.som(x) for x in buscas.pedacos(texto))
 
 
-def tem_nome(nomes_dela, texto):
+def tem_nome(nomes_dela: Sequence[str], texto: str) -> bool:
     """O primeiro e o último nome estão no texto, com qualquer grafia?"""
     if "*" in texto:  # busca com curinga: "Jatob*"
         dele = buscas.pedacos(texto)
@@ -491,12 +531,9 @@ def tem_nome(nomes_dela, texto):
 
 
 class PorNome:
-    """
-    As linhas de uma planilha em que um nome aparece, mesmo com outra
-    grafia. Rápido também com milhares de linhas.
-    """
+    """Indexa linhas da planilha pelo som dos nomes e aceita variantes."""
 
-    def __init__(self, linhas, coluna):
+    def __init__(self, linhas: Iterable[Linha], coluna: str) -> None:
         self.linhas, self.coluna, self.por_som = list(linhas), coluna, {}
         self.curinga = {
             n for n, x in enumerate(self.linhas) if "*" in x[coluna]
@@ -505,7 +542,7 @@ class PorNome:
             for s in sons(x[coluna]):
                 self.por_som.setdefault(s, set()).add(n)
 
-    def de(self, nomes_dela):
+    def de(self, nomes_dela: Sequence[str]) -> list[Linha]:
         r = {
             n
             for n in self.curinga
@@ -516,30 +553,36 @@ class PorNome:
         return [self.linhas[n] for n in sorted(r)]
 
 
-def mais_novas(diario):
-    """
-    Uma linha por busca: a anotação mais nova. É a conta de buscas.ultimas,
-    feita por grupo para não demorar.
-    """
+def mais_novas(diario: Iterable[Linha]) -> list[Linha]:
+    """Seleciona a última anotação por busca, em grupos menores."""
     grupos = {}
     for b in diario:
         grupos.setdefault(buscas.chave(b), []).append(b)
     return [x for g in grupos.values() for x in buscas.ultimas(g)]
 
 
-def perto(ano_do_papel, de, ate):
-    return not ano_do_papel or not de or de - 5 <= ano_do_papel <= ate + 5
+def perto(ano_do_papel: int | None, de: int | None, ate: int | None) -> bool:
+    return (
+        ano_do_papel is None
+        or de is None
+        or ate is None
+        or de - 5 <= ano_do_papel <= ate + 5
+    )
 
 
-def papeis(a, pos, fato, indice, de, ate):
-    """
-    [(descrição, lido na imagem?, é batismo?)] dos papéis em que a pessoa é
-    a dona.
-    """
+def papeis(
+    a: Arvore,
+    pos: int,
+    fato: str,
+    indice: PorNome,
+    de: int | None,
+    ate: int | None,
+) -> list[Papel]:
+    """Lista os documentos da pessoa e indica leitura direta e batismo."""
     tipo, titular = FATOS[fato]
     r = [
         (
-            d.get("titulo") or d.get("slug"),
+            str(d.get("titulo") or d.get("slug") or ""),
             not SO_INDICE.search(str(d.get("lido") or "")),
             "batis" in str(d.get("tipo")).lower(),
         )
@@ -557,11 +600,14 @@ def papeis(a, pos, fato, indice, de, ate):
     return r + do_indice(dela, fato, indice.de(dela), de, ate)
 
 
-def do_indice(nomes_dela, fato, indice, de, ate):
-    """
-    Os papéis de arquivos.csv. O dono é o primeiro nome da linha; no
-    casamento, os dois primeiros.
-    """
+def do_indice(
+    nomes_dela: Sequence[str],
+    fato: str,
+    indice: Iterable[Linha],
+    de: int | None,
+    ate: int | None,
+) -> list[Papel]:
+    """Busca pelo primeiro nome do registro ou pelo casal no casamento."""
     r = []
     for x in indice:
         if not FATOS[fato][0].search(x["tipo"]) or not any(
@@ -576,7 +622,7 @@ def do_indice(nomes_dela, fato, indice, de, ate):
         if (
             perto(do_papel, de, ate)
             if "certid" not in x["tipo"].lower()
-            else do_papel and de == ate == do_papel
+            else do_papel is not None and de == ate == do_papel
         ):
             r.append(
                 (
@@ -588,8 +634,10 @@ def do_indice(nomes_dela, fato, indice, de, ate):
     return r
 
 
-def do_diario(fato, diario, de, ate):
-    """Das buscas com o nome da pessoa, as que procuravam este papel."""
+def do_diario(
+    fato: str, diario: Iterable[Linha], de: int | None, ate: int | None
+) -> list[Linha]:
+    """Filtra as buscas da pessoa pelo documento e pelo período."""
     r = []
     for b in diario:
         texto = nomes.limpo(
@@ -598,15 +646,17 @@ def do_diario(fato, diario, de, ate):
         citados = {f for f, rx in NO_DIARIO.items() if rx.search(texto)}
         # sem o tipo de papel e sem os anos, não dá para saber o que foi
         # procurado
-        if (fato in citados or (not citados and b["anos"] and de)) and (
-            not de or buscas.cruza(b["anos"], f"{de} {ate}")
-        ):
+        if (
+            fato in citados or (not citados and b["anos"] and de is not None)
+        ) and (de is None or buscas.cruza(b["anos"], f"{de} {ate}")):
             r.append(b)
     return r
 
 
-def situacao(tem, procuras):
-    """(estado, frase). estado: tem, indice, achado, metade, zero ou nunca."""
+def situacao(
+    tem: Sequence[Papel], procuras: Sequence[Linha]
+) -> tuple[str, str]:
+    """Resume o estado da pesquisa e a justificativa da classificação."""
     if any(imagem for _, imagem, _ in tem):
         return "tem", next(t for t, imagem, _ in tem if imagem)
     if tem:
@@ -637,7 +687,7 @@ def situacao(tem, procuras):
         ),
         None,
     )
-    if aberta:
+    if aberta is not None:
         motivo = (
             "o site falhou"
             if buscas.falhou(aberta)
@@ -661,11 +711,16 @@ def situacao(tem, procuras):
 # ---------- o que cada papel resolve ----------
 
 
-def nomeados(a, pos, fato, de, ate, lugar, ja_tem_batismo=False):
-    """
-    As posições que o papel costuma nomear:
-    metodos/06-leitura-de-documentos.md.
-    """
+def nomeados(
+    a: Arvore,
+    pos: int,
+    fato: str,
+    de: int | None,
+    ate: int | None,
+    lugar: Linha | None,
+    ja_tem_batismo: bool = False,
+) -> list[int]:
+    """Identifica as posições que o documento costuma mencionar."""
     civil = no_brasil(lugar) is not None and (ate or 0) >= CIVIL
     if fato == "nascimento":
         return ([] if ja_tem_batismo else [2 * pos, 2 * pos + 1]) + (
@@ -676,11 +731,8 @@ def nomeados(a, pos, fato, de, ate, lugar, ja_tem_batismo=False):
     return [pos ^ 1, 2 * pos, 2 * pos + 1, 2 * (pos ^ 1), 2 * (pos ^ 1) + 1]
 
 
-def resolve(a, posicoes):
-    """
-    (peso, [frases]). Confirmar um passo fraco vale mais, e vale mais ainda
-    se houver gente acima dele.
-    """
+def resolve(a: Arvore, posicoes: Iterable[int]) -> tuple[int, list[str]]:
+    """Calcula e explica a prioridade de esclarecer vínculos incertos."""
     peso, confirma, descobre = 0, [], 0
     for q in posicoes:
         if a.e_fora(q):
@@ -704,7 +756,9 @@ def resolve(a, posicoes):
     return peso + descobre, frases
 
 
-def titulo(a, pos, fato, civil, lugar):
+def titulo(
+    a: Arvore, pos: int, fato: str, civil: bool, lugar: Linha | None
+) -> str:
     if fato == "casamento":
         par = pos ^ 1
         return (
@@ -724,13 +778,26 @@ def titulo(a, pos, fato, civil, lugar):
     )
 
 
-def da_arvore(pasta, indice=(), diario=(), hoje=HOJE):
-    """
-    Lê a árvore e devolve {titulo, pessoas, vivos, papeis}. Cada papel diz a
-    situação, o porquê e onde procurar.
+def da_arvore(
+    pasta: Path | str,
+    indice: Iterable[Linha] = (),
+    diario: Iterable[Linha] = (),
+    hoje: int = HOJE,
+) -> Relatorio:
+    """Prioriza documentos que podem esclarecer vínculos na árvore.
+
+    Args:
+        pasta: Diretório com as fichas da árvore.
+        indice: Registros do índice de documentos.
+        diario: Anotações das buscas já realizadas.
+        hoje: Ano de referência para identificar quem pode estar vivo.
+
+    Returns:
+        Relatório com título, pessoas, contagem de vivos e documentos.
+        Cada documento informa a situação, o motivo e onde procurar.
     """
     a, itens, pessoas, casamentos = Arvore(pasta, hoje), [], [], {}
-    indice, diario = (
+    documentos, pesquisas = (
         PorNome(indice, "pessoas"),
         PorNome(mais_novas(diario), "procurei"),
     )
@@ -742,7 +809,7 @@ def da_arvore(pasta, indice=(), diario=(), hoje=HOJE):
             "papeis": {},
         }
         pessoas.append(dela)
-        procuras = diario.de(a.nomes(pos))
+        procuras = pesquisas.de(a.nomes(pos))
         for fato in FATOS:
             par = pos ^ 1
             if fato == "casamento":
@@ -754,8 +821,8 @@ def da_arvore(pasta, indice=(), diario=(), hoje=HOJE):
                     dela["papeis"][fato] = casamentos.get(par, "")
                     continue
             de, ate, como, lugar = janela(a, pos, fato)
-            tem = papeis(a, pos, fato, indice, de, ate) or (
-                papeis(a, par, fato, indice, de, ate)
+            tem = papeis(a, pos, fato, documentos, de, ate) or (
+                papeis(a, par, fato, documentos, de, ate)
                 if fato == "casamento" and par in a.p
                 else []
             )
@@ -809,8 +876,8 @@ def da_arvore(pasta, indice=(), diario=(), hoje=HOJE):
                     "onde": onde(fato, de, ate, lugar),
                     "peso": peso,
                     "porque": porque,
-                    "antes": a.nome(a.caminho_fraco(pos))
-                    if a.caminho_fraco(pos)
+                    "antes": a.nome(fraco)
+                    if (fraco := a.caminho_fraco(pos)) is not None
                     else "",
                     "extra": bool(so_batismo and peso),
                 }
@@ -834,13 +901,25 @@ def da_arvore(pasta, indice=(), diario=(), hoje=HOJE):
     }
 
 
-def da_lista(linhas, indice=(), diario=(), hoje=HOJE):
-    """
-    Sem árvore ainda: a mesma conta com nomes.csv. Do mais novo para o mais
-    velho, porque não há posição.
+def da_lista(
+    linhas: Iterable[Linha],
+    indice: Iterable[Linha] = (),
+    diario: Iterable[Linha] = (),
+    hoje: int = HOJE,
+) -> Relatorio:
+    """Prioriza documentos quando a família ainda não montou uma árvore.
+
+    Args:
+        linhas: Registros de nomes.csv.
+        indice: Registros do índice de documentos.
+        diario: Anotações das buscas já realizadas.
+        hoje: Ano de referência para identificar quem pode estar vivo.
+
+    Returns:
+        Relatório de pessoas e documentos sem posições na árvore.
     """
     itens, pessoas = [], []
-    indice, diario = (
+    documentos, pesquisas = (
         PorNome(indice, "pessoas"),
         PorNome(mais_novas(diario), "procurei"),
     )
@@ -856,7 +935,7 @@ def da_lista(linhas, indice=(), diario=(), hoje=HOJE):
         or (nomes.ano_de(x["nasceu"]) or hoje) <= hoje - nomes.VIVO
     ]
     sem_data = sum(
-        not x["morreu"] and not nomes.ano_de(x["nasceu"]) for x in linhas
+        not x["morreu"] and nomes.ano_de(x["nasceu"]) is None for x in linhas
     )
     vivos, nomes_dos_mortos, casais = (
         len(linhas) - len(mortos) - sem_data,
@@ -868,7 +947,7 @@ def da_lista(linhas, indice=(), diario=(), hoje=HOJE):
         dela = {
             "pos": None,
             "nome": x["nome"],
-            "anos": " a ".join(str(v) for v in (nasc, morte) if v),
+            "anos": " a ".join(str(v) for v in (nasc, morte) if v is not None),
             "papeis": {},
         }
         pessoas.append(dela)
@@ -876,7 +955,7 @@ def da_lista(linhas, indice=(), diario=(), hoje=HOJE):
             [x["nome"], *nomes.partes(x["outras_formas"])],
             (nomes.partes(x["lugares"]) or [""])[0],
         )
-        procuras = diario.de(nomes_dela)
+        procuras = pesquisas.de(nomes_dela)
         regiao = next(
             (
                 u
@@ -899,7 +978,9 @@ def da_lista(linhas, indice=(), diario=(), hoje=HOJE):
         ):
             ate = de
             estado, frase = situacao(
-                do_indice(nomes_dela, fato, indice.de(nomes_dela), de, ate),
+                do_indice(
+                    nomes_dela, fato, documentos.de(nomes_dela), de, ate
+                ),
                 do_diario(fato, procuras, de, ate),
             )
             dela["papeis"][fato] = estado
@@ -955,8 +1036,8 @@ def da_lista(linhas, indice=(), diario=(), hoje=HOJE):
 # ---------- o que a pessoa lê ----------
 
 
-def quando(i):
-    if not i["de"]:
+def quando(i: Item) -> str:
+    if i["de"] is None:
         return "ano desconhecido"
     if i["de"] == i["ate"]:
         return str(i["de"])
@@ -967,10 +1048,10 @@ def quando(i):
     )
 
 
-def conta_um(i, n=None):
+def conta_um(i: Item, n: int | None = None) -> list[str]:
     r = [
         (
-            f"{f'{n}. ' if n else ''}{i['titulo']} "
+            f"{f'{n}. ' if n is not None else ''}{i['titulo']} "
             f"({', '.join(x for x in (quando(i), i['lugar']) if x)})"
         )
     ]
@@ -984,7 +1065,7 @@ def conta_um(i, n=None):
     return [*r, f"   Onde: {i['onde']}.", f"   Situação: {i['frase']}."]
 
 
-def resumo(r):
+def resumo(r: Relatorio) -> list[str]:
     total = len(r["pessoas"])
     falecidos = (
         "pessoa que já morreu" if total == 1 else "pessoas que já morreram"
@@ -1001,7 +1082,7 @@ def resumo(r):
         s = [
             p["papeis"][fato]
             for p in r["pessoas"]
-            if p["papeis"].get(fato)
+            if p["papeis"].get(fato, "")
             and not (
                 fato == "casamento"
                 and p["pos"] is not None
@@ -1018,7 +1099,7 @@ def resumo(r):
                     else ""
                 )
             )
-    if r.get("sem_data"):
+    if r.get("sem_data", 0):
         linhas.append(
             f"  {r['sem_data']} sem data nenhuma ficaram de fora: "
             "podem estar vivas. Pergunte à família."
@@ -1026,7 +1107,7 @@ def resumo(r):
     return linhas
 
 
-def main(argv=None):
+def main(argv: Sequence[str] | None = None) -> None:
     ap = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -1087,7 +1168,10 @@ def main(argv=None):
                 )
                 for p in quem
             )
-            and (i["pos"] or any(p["nome"] in i["titulo"] for p in quem))
+            and (
+                i["pos"] is not None
+                or any(p["nome"] in i["titulo"] for p in quem)
+            )
         ]
     if o.json:
         print(json.dumps(r, ensure_ascii=False, indent=1))

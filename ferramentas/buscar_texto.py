@@ -13,21 +13,21 @@ O texto vem de pdf_texto.py, que separa as páginas. Achou? Abra a imagem da
 página antes de usar: a leitura automática troca letra e data.
 """
 
+from __future__ import annotations
+
 import argparse
 import re
 import sys
 import unicodedata
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from grafias import expressao
 
 
-def ler_texto(caminho):
-    """
-    O texto de um arquivo, em UTF-8 ou nas letras do Windows, que o Excel e o
-    Bloco de Notas às vezes usam.
-    """
+def ler_texto(caminho: str | Path) -> str:
+    """Lê UTF-8, UTF-16 com marca de ordem dos bytes ou Windows-1252."""
     dados = Path(caminho).read_bytes()
     try:
         texto = dados.decode(
@@ -45,7 +45,8 @@ def ler_texto(caminho):
     return texto.replace("\r\n", "\n").replace("\r", "\n")
 
 
-def limpar(texto):
+def limpar(texto: str) -> str:
+    """Reúne letras e palavras partidas e normaliza o texto para a busca."""
     texto = re.sub(r"(\w)-\s*\n\s*(\w)", r"\1\2", texto)  # palavra partida
     # letras separadas por um espaço só; dois espaços continuam separando
     # palavras
@@ -63,20 +64,26 @@ def limpar(texto):
     return re.sub(r"\s+", " ", texto).lower()
 
 
-def paginas(texto):
-    """Páginas separadas por \\f, ou por linhas "=== p12"."""
+def paginas(texto: str) -> list[tuple[int, str]]:
+    """Separa o texto sem perder a numeração das páginas.
+
+    Args:
+        texto: Texto extraído do documento.
+
+    Returns:
+        Pares de número e conteúdo. Marcadores como "=== p12" indicam o
+        número original. Com quebras de página, a contagem começa em 1.
+    """
     if re.search(r"(?m)^=== p\d+\r?$", texto):
         partes = re.split(r"(?m)^=== p(\d+)\r?\n", texto)
         return [(int(n), t) for n, t in zip(partes[1::2], partes[2::2])]
     return list(enumerate(texto.split("\f"), 1))
 
 
-def limpar_regex(padrao):
-    (
-        """Remove acentos e deixa minúscula preservando escapes como \\s,"""
-        """ \\d e \\w."""
-    )
-    saida, i = [], 0
+def limpar_regex(padrao: str) -> str:
+    """Normaliza acentos e caixa sem alterar escapes da expressão regular."""
+    saida: list[str] = []
+    i = 0
     while i < len(padrao):
         if padrao[i] == "\\" and i + 1 < len(padrao):
             saida.append(padrao[i : i + 2])
@@ -89,13 +96,36 @@ def limpar_regex(padrao):
     return "".join(saida)
 
 
-def procurar(texto, padroes, antes=80, depois=130):
-    """Devolve {termo: [(página, trecho)]}."""
+def procurar(
+    texto: str,
+    padroes: Mapping[str, re.Pattern[str]],
+    antes: int = 80,
+    depois: int = 130,
+) -> dict[str, list[tuple[int, str]]]:
+    """Localiza os termos no texto normalizado de cada página.
+
+    Args:
+        texto: Conteúdo do documento com os delimitadores de página.
+        padroes: Mapeamento de cada termo para sua expressão compilada.
+        antes: Máximo de caracteres de contexto antes de cada ocorrência.
+        depois: Máximo de caracteres de contexto depois de cada ocorrência.
+
+    Returns:
+        Dicionário que associa cada termo a uma lista de pares com a página
+        e o trecho normalizado. Termos ausentes recebem listas vazias.
+    """
     return _procurar_paginas(paginas(texto), padroes, antes, depois)
 
 
-def _procurar_paginas(partes, padroes, antes=80, depois=130):
-    achados = {termo: [] for termo in padroes}
+def _procurar_paginas(
+    partes: Iterable[tuple[int, str]],
+    padroes: Mapping[str, re.Pattern[str]],
+    antes: int = 80,
+    depois: int = 130,
+) -> dict[str, list[tuple[int, str]]]:
+    achados: dict[str, list[tuple[int, str]]] = {
+        termo: [] for termo in padroes
+    }
     for numero, texto in partes:
         corpo = limpar(texto)
         for termo, padrao in padroes.items():
@@ -109,7 +139,8 @@ def _procurar_paginas(partes, padroes, antes=80, depois=130):
     return achados
 
 
-def main():
+def main() -> None:
+    """Mostra os trechos encontrados nos arquivos informados."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument(
         "arquivos_e_nomes", nargs="+", help="arquivos .txt e nomes a procurar"
@@ -145,11 +176,11 @@ def main():
             nomes.append(a)
     if args.lista:
         arquivos = [a for a in arquivos if a != args.lista]
-        nomes += [
+        nomes.extend(
             x.strip()
             for x in ler_texto(args.lista).split("\n")
             if x.strip() and not x.startswith("#")
-        ]
+        )
     if not arquivos or not (nomes or args.regex):
         ap.error(
             "diga ao menos um arquivo de texto (.txt, .md, .tsv ou "

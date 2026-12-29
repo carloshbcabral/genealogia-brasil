@@ -1,25 +1,26 @@
 #!/usr/bin/env python3
-(
-    """Confere o repositório antes de publicar: dado pessoal, links e """
-    """roteiros.\n"""
-    """\n"""
-    """  1. Dado pessoal: CPF, telefone, e-mail, matrícula de certidão, """
-    """código de ficha\n"""
-    """     ou de registro do FamilySearch, foto, PDF, áudio e GEDCOM.\n"""
-    """  2. Links internos quebrados nos textos.\n"""
-    """  3. Roteiros do Claude com nome e descrição.\n"""
-    """  4. Recado escondido para IA: letra invisível, comentário ou """
-    """trecho oculto em\n"""
-    """     texto, e frase que manda a IA largar as regras.\n"""
-    """\n"""
-    """Só avisa, não apaga nada. Uso: python3 ferramentas/confere.py\n"""
-    """O script não conhece os nomes da sua família: leia o que vai """
-    """publicar.\n"""
-)
+"""Confere o repositório antes de publicar: dado pessoal, links e roteiros.
+
+  1. Dados: CPF, telefone, e-mail, matrícula de certidão, código de ficha
+     ou de registro do FamilySearch, foto, PDF, áudio e GEDCOM.
+  2. Links internos quebrados nos textos.
+  3. Roteiros do Claude com nome e descrição.
+  4. Recado escondido para IA: letra invisível, comentário ou trecho oculto em
+     texto, e frase que manda a IA largar as regras.
+
+Uso:
+  python3 ferramentas/confere.py
+
+A conferência apenas relata os problemas e não apaga arquivos.
+O script não conhece os nomes da sua família: leia o que vai publicar.
+"""
+
+from __future__ import annotations
 
 import re
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -68,7 +69,8 @@ EMAIL_OK = re.compile(
 )
 
 
-def arquivos(raiz):
+def arquivos(raiz: Path) -> list[str]:
+    """Lista os caminhos a revisar, excluindo dados familiares locais."""
     r = subprocess.run(
         [
             "git",
@@ -99,7 +101,8 @@ def arquivos(raiz):
     )
 
 
-def cpf_valido(numero):
+def cpf_valido(numero: str) -> bool:
+    """Verifica os dígitos do CPF sem consultar dados cadastrais."""
     d = [int(c) for c in re.sub(r"\D", "", numero)]
     if len(d) != 11 or len(set(d)) == 1:
         return False
@@ -114,7 +117,16 @@ DIGITO = re.compile(r"\d")
 
 
 def dados_pessoais(linha: str, codigo: bool = True) -> list[str]:
-    """Lista o que parece dado pessoal em uma linha."""
+    """Identifica padrões de dados pessoais para revisão manual.
+
+    Args:
+        linha: Linha de texto a conferir.
+        codigo: Inclui códigos de ficha e links de registro do FamilySearch.
+
+    Returns:
+        Lista de tipos encontrados. Uma lista vazia não garante que o texto
+        esteja livre de dados pessoais.
+    """
     fora = []
     # Os formatos numéricos também aceitam algarismos fora do ASCII.
     numero = DIGITO.search(linha) is not None
@@ -203,7 +215,7 @@ ORDEM = re.compile(
 SEM_ORDEM = ("ferramentas/confere.py",)
 
 
-def recado_escondido(nome, texto):
+def recado_escondido(nome: str, texto: str) -> list[tuple[int, str]]:
     """Lista (linha, tipo) do que pode ser recado plantado para IA."""
     fora = []
     if nome.endswith(".csv"):
@@ -236,7 +248,7 @@ def recado_escondido(nome, texto):
     return fora
 
 
-def slug_github(titulo):
+def slug_github(titulo: str) -> str:
     """Gera a âncora de um título Markdown como o GitHub faz."""
     t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", titulo)
     t = re.sub(r"[*`~]", "", t)
@@ -245,7 +257,8 @@ def slug_github(titulo):
     return re.sub(r"\s", "-", t)
 
 
-def ancoras_do_arquivo(caminho, cache):
+def ancoras_do_arquivo(caminho: Path, cache: dict[Path, set[str]]) -> set[str]:
+    """Reutiliza as âncoras do Markdown ou as calcula e guarda no cache."""
     if caminho not in cache:
         texto = re.sub(
             r"```.*?```", "", caminho.read_text("utf-8"), flags=re.DOTALL
@@ -262,11 +275,29 @@ def ancoras_do_arquivo(caminho, cache):
     return cache[caminho]
 
 
-def links_quebrados(nome, texto, raiz, cache_ancoras=None):
+def links_quebrados(
+    nome: str,
+    texto: str,
+    raiz: Path,
+    cache_ancoras: dict[Path, set[str]] | None = None,
+) -> Iterator[str]:
+    """Verifica os destinos internos fora dos trechos de código.
+
+    Args:
+        nome: Caminho do documento em relação à raiz.
+        texto: Conteúdo Markdown do documento.
+        raiz: Diretório do repositório.
+        cache_ancoras: Dicionário opcional de âncoras por arquivo, atualizado
+            à medida que os destinos são examinados.
+
+    Yields:
+        Cada destino cujo caminho ou âncora Markdown não foi encontrado.
+    """
     cache = cache_ancoras if cache_ancoras is not None else {}
     sem_codigo = re.sub(r"```.*?```", "", texto, flags=re.DOTALL)
     sem_codigo = re.sub(r"`[^`\n]+`", "", sem_codigo)
-    for alvo in re.findall(r"\]\(([^)\s]+)\)", sem_codigo):
+    for correspondencia in re.finditer(r"\]\(([^)\s]+)\)", sem_codigo):
+        alvo = sem_codigo[correspondencia.start(1) : correspondencia.end(1)]
         if re.match(r"[a-z]+:", alvo) or alvo == "endereço":
             continue
         caminho_str, _, ancora = alvo.partition("#")
@@ -286,8 +317,17 @@ def links_quebrados(nome, texto, raiz, cache_ancoras=None):
                 yield alvo
 
 
-def conferir(raiz=RAIZ):
-    problemas, cache_ancoras = [], {}
+def conferir(raiz: Path = RAIZ) -> list[str]:
+    """Examina os arquivos do projeto sem alterar seu conteúdo.
+
+    Args:
+        raiz: Diretório do repositório a conferir.
+
+    Returns:
+        Lista de avisos com o caminho do arquivo e o motivo da revisão.
+    """
+    problemas: list[str] = []
+    cache_ancoras: dict[Path, set[str]] = {}
     for nome in arquivos(raiz):
         p = raiz / nome
         if p.suffix.lower() not in TEXTO:
@@ -333,7 +373,8 @@ def conferir(raiz=RAIZ):
     return problemas
 
 
-def main():
+def main() -> None:
+    """Exibe os avisos e sinaliza falha se houver problemas."""
     problemas = conferir()
     for p in problemas:
         print(p)

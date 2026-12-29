@@ -1,11 +1,14 @@
 """faltam.py: que papel falta de cada pessoa. As famílias são inventadas."""
 
+from __future__ import annotations
+
 import contextlib
 import io
 import json
 import sys
 import tempfile
 import unittest
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from unittest import mock
 
@@ -23,20 +26,35 @@ LUGARES = [
 ]
 
 
+Ficha = dict[str, object]
+
+
 def ficha(
-    pos, nome, nasc=None, morte=None, nivel="provado", lugar="ipe", **mais
-):
+    pos: int,
+    nome: str,
+    nasc: int | str | None = None,
+    morte: int | str | None = None,
+    nivel: str = "provado",
+    lugar: str = "ipe",
+    **mais: object,
+) -> Ficha:
     return {
         "pos": pos,
         "nome": nome,
         "nivel": nivel,
-        **({"nasc": {"ano": nasc, "lugar": lugar}} if nasc else {}),
-        **({"morte": {"ano": morte, "lugar": lugar}} if morte else {}),
+        **(
+            {"nasc": {"ano": nasc, "lugar": lugar}} if nasc is not None else {}
+        ),
+        **(
+            {"morte": {"ano": morte, "lugar": lugar}}
+            if morte is not None
+            else {}
+        ),
         **mais,
     }
 
 
-def busca(**campos):
+def busca(**campos: str) -> faltam.Linha:
     return {
         **dict.fromkeys(buscas.COLUNAS, ""),
         "dia": "2026-12-01",
@@ -47,11 +65,11 @@ def busca(**campos):
     }
 
 
-def papel(**campos):
+def papel(**campos: str) -> faltam.Linha:
     return {**dict.fromkeys(arquivos.COLUNAS, ""), **campos}
 
 
-def roda(*args):
+def roda(*args: str) -> str:
     saida = io.StringIO()
     with contextlib.redirect_stdout(saida):
         faltam.main(list(args))
@@ -60,12 +78,19 @@ def roda(*args):
 
 class Faltam(unittest.TestCase):
     # typing.override só existe na biblioteca padrão a partir do Python 3.12.
-    def setUp(self):  # ty: ignore[missing-override-decorator]
+    def setUp(self) -> None:  # ty: ignore[missing-override-decorator]
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dados = Path(self.tmp.name)
 
-    def le(self, pessoas, documentos=(), indice=(), diario=(), **familia):
+    def le(
+        self,
+        pessoas: Sequence[Mapping[str, object]],
+        documentos: Sequence[Mapping[str, object]] = (),
+        indice: Sequence[faltam.Linha] = (),
+        diario: Sequence[faltam.Linha] = (),
+        **familia: object,
+    ) -> faltam.Relatorio:
         for nome, conteudo in (
             ("pessoas", {"pessoas": pessoas}),
             ("documentos", {"documentos": list(documentos)}),
@@ -77,19 +102,27 @@ class Faltam(unittest.TestCase):
             )
         return faltam.da_arvore(self.dados, indice, diario, hoje=2026)
 
-    def item(self, r, pos, fato):
+    def procura_item(
+        self, r: faltam.Relatorio, pos: int, fato: str
+    ) -> faltam.Item | None:
         return next(
             (i for i in r["papeis"] if (i["pos"], i["fato"]) == (pos, fato)),
             None,
         )
 
-    def bento(self, **mais):
+    def item(self, r: faltam.Relatorio, pos: int, fato: str) -> faltam.Item:
+        item = self.procura_item(r, pos, fato)
+        if item is None:
+            self.fail(f"Faltou {fato} na posição {pos}")
+        return item
+
+    def bento(self) -> list[Ficha]:
         return [
             ficha(1, "Clara Jatobá", vivo=True),
-            ficha(2, "Bento Jatobá", 1901, 1970, **mais),
+            ficha(2, "Bento Jatobá", 1901, 1970),
         ]
 
-    def test_exemplo(self):
+    def test_exemplo(self) -> None:
         r = faltam.da_arvore(EXEMPLO, hoje=2026)
         self.assertEqual((len(r["pessoas"]), r["vivos"]), (20, 3))
         self.assertEqual(
@@ -105,7 +138,7 @@ class Faltam(unittest.TestCase):
             "1926 é o casamento da filha, em que ele foi testemunha",
         )
 
-    def test_gente_viva_nao_aparece_nem_a_que_pode_estar_viva(self):
+    def test_gente_viva_nao_aparece_nem_a_que_pode_estar_viva(self) -> None:
         r = self.le(
             [
                 ficha(1, "Clara Jatobá", vivo=True),
@@ -119,10 +152,11 @@ class Faltam(unittest.TestCase):
         for nome in ("Clara", "Tomé", "1950"):
             self.assertNotIn(nome, texto)
         self.assertIsNone(
-            self.item(r, 3, "casamento"), "o marido dela pode estar vivo"
+            self.procura_item(r, 3, "casamento"),
+            "o marido dela pode estar vivo",
         )
         self.assertIsNone(
-            self.item(
+            self.procura_item(
                 self.le(
                     [
                         *self.bento(),
@@ -155,7 +189,7 @@ class Faltam(unittest.TestCase):
             self.item(r, 4, "casamento")["ate"], 1924
         )  # conta com Elza, que morreu. Davi pode estar vivo e não entra
 
-    def test_papel_que_segura_mais_gente_vem_primeiro(self):
+    def test_papel_que_segura_mais_gente_vem_primeiro(self) -> None:
         r = self.le(
             [
                 *self.bento(),
@@ -187,7 +221,7 @@ class Faltam(unittest.TestCase):
 
     def test_batismo_em_casa_ainda_deixa_o_registro_civil_que_diz_os_avos(
         self,
-    ):
+    ) -> None:
         batismo = {
             "slug": "b",
             "titulo": "Batismo de Bento",
@@ -212,7 +246,7 @@ class Faltam(unittest.TestCase):
             "o batismo do filho não é o papel do pai",
         )
 
-    def test_so_resumo_nao_conta_como_lido(self):
+    def test_so_resumo_nao_conta_como_lido(self) -> None:
         obito = {
             "slug": "o",
             "titulo": "Óbito de Bento",
@@ -226,12 +260,12 @@ class Faltam(unittest.TestCase):
             "indice",
         )
         self.assertIsNone(
-            self.item(
+            self.procura_item(
                 self.le(self.bento(), [{**obito, "lido": "foto"}]), 2, "óbito"
             )
         )
 
-    def test_o_diario_muda_a_situacao(self):
+    def test_o_diario_muda_a_situacao(self) -> None:
         casos = {
             "zero": busca(
                 procurei="batismo de Bento Jatobá",
@@ -298,7 +332,7 @@ class Faltam(unittest.TestCase):
             "metade",
         )
 
-    def test_busca_com_curinga_e_anotacao_refeita(self):
+    def test_busca_com_curinga_e_anotacao_refeita(self) -> None:
         velha, nova = (
             busca(
                 procurei="batismo de Bento Jatob*",
@@ -326,7 +360,7 @@ class Faltam(unittest.TestCase):
             "zero",
         )  # a linha nova fecha a velha
 
-    def test_ja_procurado_sem_achar_vai_para_o_fim(self):
+    def test_ja_procurado_sem_achar_vai_para_o_fim(self) -> None:
         r = self.le(
             [*self.bento(), ficha(3, "Rita Curió", 1903, 1980)],
             diario=[
@@ -341,7 +375,7 @@ class Faltam(unittest.TestCase):
             (r["papeis"][-1]["pos"], r["papeis"][-1]["situacao"]), (2, "zero")
         )
 
-    def test_indice_de_papeis_so_vale_para_o_dono(self):
+    def test_indice_de_papeis_so_vale_para_o_dono(self) -> None:
         linha = papel(
             arquivo="1901_batismo_bento-jatoba.jpg",
             ano="1901",
@@ -395,13 +429,13 @@ class Faltam(unittest.TestCase):
             {"nascimento": "nunca", "casamento": "nunca", "óbito": "tem"},
         )  # ele morreu em 1970
 
-    def test_igreja_cartorio_e_outro_pais(self):
-        def onde(**p):
+    def test_igreja_cartorio_e_outro_pais(self) -> None:
+        def onde(nasc: int, morte: int, lugar: str = "ipe") -> faltam.Item:
             return self.item(
                 self.le(
                     [
                         ficha(1, "Clara Jatobá", vivo=True),
-                        ficha(2, "Bento Jatobá", **p),
+                        ficha(2, "Bento Jatobá", nasc, morte, lugar=lugar),
                     ]
                 ),
                 2,
@@ -437,7 +471,7 @@ class Faltam(unittest.TestCase):
             ["sao-paulo", "bahia", "", "", None],
         )
 
-    def test_posicao_fora_e_pessoa_em_dois_lugares(self):
+    def test_posicao_fora_e_pessoa_em_dois_lugares(self) -> None:
         r = self.le(
             [
                 *self.bento(),
@@ -449,7 +483,7 @@ class Faltam(unittest.TestCase):
         )
         self.assertEqual([p["nome"] for p in r["pessoas"]].count("Ana Ipê"), 1)
         self.assertIsNone(
-            self.item(r, 5, "casamento"),
+            self.procura_item(r, 5, "casamento"),
             "o par está marcado para não pesquisar",
         )
         self.assertNotIn(4, [p["pos"] for p in r["pessoas"]])
@@ -458,11 +492,8 @@ class Faltam(unittest.TestCase):
             ["pode dizer 2 nomes que faltam"],
         )  # os pais de Ana; os do pai, marcado, não contam
 
-    def test_avos_de_quem_aparece_em_dois_lugares_sao_os_mesmos(self):
-        """
-        Rita (3) e a mãe dela, que é a mesma Ana da posição 5. Os pais de
-        Ana estão em 10 e 11, não em 14 e 15.
-        """
+    def test_avos_de_quem_aparece_em_dois_lugares_sao_os_mesmos(self) -> None:
+        """Conta os pais de Ana nas posições 10 e 11 uma única vez."""
         r = self.le(
             [
                 *self.bento(),
@@ -484,7 +515,7 @@ class Faltam(unittest.TestCase):
             (0, []),
         )  # pais e avós dela já têm nome e prova
 
-    def test_lista_de_nomes_casamento_so_com_os_dois_mortos(self):
+    def test_lista_de_nomes_casamento_so_com_os_dois_mortos(self) -> None:
         bento, rita = (
             nomes.linha(
                 "Bento Jatobá",
@@ -495,7 +526,7 @@ class Faltam(unittest.TestCase):
             nomes.linha("Rita Curió", nasceu="1880", conjuge="Bento Jatobá"),
         )
 
-        def titulos(*linhas):
+        def titulos(*linhas: faltam.Linha) -> list[str]:
             return [
                 i["titulo"]
                 for i in faltam.da_lista(linhas, hoje=2026)["papeis"]
@@ -511,30 +542,7 @@ class Faltam(unittest.TestCase):
             "ela pode estar viva",
         )
 
-    def test_resumo_da_lista_de_nomes_com_casal_falecido(self):
-        bento = nomes.linha(
-            "Bento Jatobá", nasceu="1870", morreu="1930", conjuge="Rita Curió"
-        )
-        rita = nomes.linha("Rita Curió", nasceu="1880", conjuge="Bento Jatobá")
-        texto = "\n".join(
-            faltam.resumo(faltam.da_lista((bento, rita), hoje=2026))
-        )
-        self.assertIn("casamento   0 de 1 em casa", texto)
-        casamento = papel(
-            arquivo="1898_casamento_bento-jatoba.jpg",
-            ano="1898",
-            tipo="casamento",
-            pessoas="Bento Jatobá|Rita Curió",
-            lido="imagem",
-        )
-        texto_com_papel = "\n".join(
-            faltam.resumo(
-                faltam.da_lista((bento, rita), indice=[casamento], hoje=2026)
-            )
-        )
-        self.assertIn("casamento   1 de 1 em casa", texto_com_papel)
-
-    def test_sem_arvore_usa_a_lista_de_nomes(self):
+    def test_sem_arvore_usa_a_lista_de_nomes(self) -> None:
         linhas = [
             nomes.linha(
                 "Bento Jatobá",
@@ -563,7 +571,7 @@ class Faltam(unittest.TestCase):
             next(i for i in r["papeis"] if "Bento" in i["titulo"])["onde"],
         )
 
-    def test_comando(self):
+    def test_comando(self) -> None:
         self.assertIn("Comece por estes", roda("--dados", str(EXEMPLO)))
         self.assertIn(
             (
@@ -588,7 +596,7 @@ class Faltam(unittest.TestCase):
                 roda(*args)
             self.assertIsInstance(c.exception.code, str)
 
-    def test_a_pasta_da_familia_inteira(self):
+    def test_a_pasta_da_familia_inteira(self) -> None:
         casa = self.dados / "minha-familia"
         casa.mkdir()
         nomes.gravar(
@@ -610,6 +618,29 @@ class Faltam(unittest.TestCase):
             ["nomes.csv"],
             "o script não escreve nada",
         )
+
+    def test_resumo_da_lista_de_nomes_com_casal_falecido(self) -> None:
+        bento = nomes.linha(
+            "Bento Jatobá", nasceu="1870", morreu="1930", conjuge="Rita Curió"
+        )
+        rita = nomes.linha("Rita Curió", nasceu="1880", conjuge="Bento Jatobá")
+        texto = "\n".join(
+            faltam.resumo(faltam.da_lista((bento, rita), hoje=2026))
+        )
+        self.assertIn("casamento   0 de 1 em casa", texto)
+        casamento = papel(
+            arquivo="1898_casamento_bento-jatoba.jpg",
+            ano="1898",
+            tipo="casamento",
+            pessoas="Bento Jatobá|Rita Curió",
+            lido="imagem",
+        )
+        texto_com_papel = "\n".join(
+            faltam.resumo(
+                faltam.da_lista((bento, rita), indice=[casamento], hoje=2026)
+            )
+        )
+        self.assertIn("casamento   1 de 1 em casa", texto_com_papel)
 
 
 if __name__ == "__main__":

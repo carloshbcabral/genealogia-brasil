@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guarda, dá nome e lista os papéis da família.
+r"""Guarda, dá nome e lista os papéis da família.
 
   ver      o que está na entrada, repetido, sem índice ou sem texto ao lado
   guardar  dá o nome certo, põe na pasta certa e anota no índice
@@ -7,8 +7,8 @@
 
 Uso:
   python3 arquivos.py ver
-  python3 arquivos.py guardar minha-familia/entrada/IMG_2031.jpg --ano 1871 \\
-      --tipo casamento --de "Bento Jatobá" --de "Rita Curió" --lido imagem \\
+  python3 arquivos.py guardar minha-familia/entrada/IMG_2031.jpg --ano 1871 \
+      --tipo casamento --de "Bento Jatobá" --de "Rita Curió" --lido imagem \
       --resumo "Casamento na Vila do Ipê. Diz os pais dos dois."
   python3 arquivos.py achar "Bento Jatobá"
 
@@ -17,12 +17,15 @@ no Excel. O script nunca apaga e nunca escreve por cima. Arquivo de fora da
 pasta da família é copiado: o original fica onde estava.
 """
 
+from __future__ import annotations
+
 import argparse
 import datetime as dt
 import hashlib
 import re
 import shutil
 import sys
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -61,11 +64,11 @@ GUARDADAS = (
 PADRAO = re.compile(r"^(c?\d{4}|sem-ano)_[a-z0-9-]+_[a-z0-9-]+(_\d+)?\.\w+$")
 
 
-def apelido(texto):
+def apelido(texto: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", limpo(texto)).strip("-")
 
 
-def impressao(caminho):
+def impressao(caminho: Path) -> str:
     h = hashlib.sha256()
     with open(caminho, "rb") as f:
         for bloco in iter(lambda: f.read(1 << 20), b""):
@@ -73,27 +76,42 @@ def impressao(caminho):
     return h.hexdigest()
 
 
-def ler(casa):
+def ler(casa: Path) -> list[dict[str, str]]:
     return tabela_csv.ler(
         casa / "arquivos.csv", COLUNAS, ("arquivo",), "arquivo"
     )
 
 
-def gravar(casa, linhas):
+def gravar(casa: Path, linhas: list[dict[str, str]]) -> None:
     tabela_csv.gravar(casa / "arquivos.csv", linhas, COLUNAS)
 
 
-def todos(casa, pastas):
+def todos(casa: Path, pastas: Iterable[str]) -> Iterator[Path]:
+    """Percorre as pastas do acervo em ordem de nome.
+
+    Args:
+        casa: Diretório da família.
+        pastas: Subpastas a percorrer na ordem fornecida.
+
+    Yields:
+        Caminho de cada arquivo cujo nome não começa com ponto.
+    """
     for pasta in pastas:
         for p in sorted((casa / pasta).rglob("*")):
             if p.is_file() and not p.name.startswith("."):
                 yield p
 
 
-def iguais(caminhos):
-    """
-    Grupos de arquivos com o mesmo conteúdo. Só lê inteiro o que tem o mesmo
-    tamanho.
+def iguais(caminhos: Iterable[Path]) -> list[list[Path]]:
+    """Agrupa arquivos de conteúdo idêntico.
+
+    Só lê o conteúdo dos arquivos que têm o mesmo tamanho.
+
+    Args:
+        caminhos: Arquivos a comparar.
+
+    Returns:
+        Lista de grupos com pelo menos dois caminhos cada.
     """
     por_tamanho, grupos = {}, {}
     for p in caminhos:
@@ -105,11 +123,8 @@ def iguais(caminhos):
     return [g for g in grupos.values() if len(g) > 1]
 
 
-def nome_ocupado(novo, origem):
-    """
-    Outro papel já usa este nome? Foto e PDF com o mesmo nome dividiriam o
-    mesmo .txt, e o texto de um valeria para o outro.
-    """
+def nome_ocupado(novo: Path, origem: Path) -> bool:
+    """Verifica se outro documento já usa o nome da transcrição."""
     if novo.exists() or novo.with_suffix(".txt").exists():
         return True
     if novo.suffix in (
@@ -120,7 +135,7 @@ def nome_ocupado(novo, origem):
     return any(p != origem for p in novo.parent.glob(f"{novo.stem}.*"))
 
 
-def cmd_ver(args):
+def cmd_ver(args: argparse.Namespace) -> None:
     casa = Path(args.casa)
     if not casa.is_dir():
         sys.exit(
@@ -136,7 +151,7 @@ def cmd_ver(args):
         if p.is_file() and p.suffix.lower() in IMAGEM | AUDIO | {".pdf"}
     ]
 
-    def nome(p):
+    def nome(p: Path) -> str:
         return p.relative_to(casa).as_posix()
 
     # O .txt com o mesmo nome é a transcrição, não um papel a mais
@@ -214,7 +229,7 @@ def cmd_ver(args):
         print("Tudo no lugar.")
 
 
-def cmd_guardar(args):
+def cmd_guardar(args: argparse.Namespace) -> None:
     casa, origem = Path(args.casa).resolve(), Path(args.arquivo).resolve()
     if not origem.is_file():
         sys.exit(f"Não achei {args.arquivo}")
@@ -283,7 +298,7 @@ def cmd_guardar(args):
         }
         # já estava no índice: mantém o que não foi dito agora e o primeiro
         # nome original
-        if velha:
+        if velha is not None:
             velha.update(
                 {
                     k: v
@@ -321,7 +336,7 @@ def cmd_guardar(args):
         )
 
 
-def cmd_achar(args):
+def cmd_achar(args: argparse.Namespace) -> None:
     casa = Path(args.casa)
     linhas, alvo = ler(casa), palavras(args.nome)
     if not alvo:
@@ -361,7 +376,7 @@ def cmd_achar(args):
     )
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,

@@ -1,3 +1,7 @@
+"""Testa a extração de texto de PDFs e imagens."""
+
+from __future__ import annotations
+
 import contextlib
 import io
 import sys
@@ -13,7 +17,7 @@ import pdf_texto  # noqa: E402
 
 class PdfTexto(unittest.TestCase):
     # O Python 3.9 ainda não tem typing.override.
-    def setUp(self):  # ty: ignore[missing-override-decorator]
+    def setUp(self) -> None:  # ty: ignore[missing-override-decorator]
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.pasta = Path(self.tmp.name)
@@ -23,10 +27,10 @@ class PdfTexto(unittest.TestCase):
         self.img.write_bytes(b"\xff\xd8\xff")
         self.saida = self.pasta / "saida.txt"
 
-    def test_pdftotext_com_intervalo_de_paginas(self):
+    def test_pdftotext_com_intervalo_de_paginas(self) -> None:
         chamado = []
 
-        def fake_rodar(cmd, timeout=None):
+        def fake_rodar(cmd: list[str], timeout: float | None = None) -> None:
             chamado.append((cmd, timeout))
             self.saida.write_text("pagina dez texto suficiente " * 5, "utf-8")
 
@@ -59,10 +63,10 @@ class PdfTexto(unittest.TestCase):
         )
         self.assertEqual(chamado[0][1], 30)
 
-    def test_ocr_imagem_usa_tesseract_fora_do_mac(self):
+    def test_ocr_imagem_usa_tesseract_fora_do_mac(self) -> None:
         chamado = []
 
-        def fake_rodar(cmd, timeout=None):
+        def fake_rodar(cmd: list[str], timeout: float | None = None) -> None:
             chamado.append(cmd)
             self.saida.write_text("Certidão de Bento Jatobá", "utf-8")
 
@@ -83,10 +87,10 @@ class PdfTexto(unittest.TestCase):
         self.assertIn("-l", chamado[0])
         self.assertIn("por", chamado[0])
 
-    def test_ocr_mac_passa_flags_de_faixa_e_sem_cortar(self):
+    def test_ocr_mac_passa_flags_de_faixa_e_sem_cortar(self) -> None:
         chamado = []
 
-        def fake_rodar(cmd, timeout=None):
+        def fake_rodar(cmd: list[str], timeout: float | None = None) -> None:
             chamado.append(cmd)
             self.saida.write_text("texto lido", "utf-8")
 
@@ -120,10 +124,10 @@ class PdfTexto(unittest.TestCase):
         for flag in ("rapido", "--sem-cortar", "--de", "2", "--ate", "5"):
             self.assertIn(flag, cmd)
 
-    def test_ocr_pdf_linux_passa_pages_no_ocrmypdf(self):
+    def test_ocr_pdf_linux_passa_pages_no_ocrmypdf(self) -> None:
         chamado = []
 
-        def fake_rodar(cmd, timeout=None):
+        def fake_rodar(cmd: list[str], timeout: float | None = None) -> None:
             chamado.append(cmd)
             self.saida.write_text("texto lido", "utf-8")
 
@@ -154,7 +158,7 @@ class PdfTexto(unittest.TestCase):
         self.assertIn("--pages", chamado[0])
         self.assertIn("3-8", chamado[0])
 
-    def test_recusa_intervalo_invalido(self):
+    def test_recusa_intervalo_invalido(self) -> None:
         with self.assertRaises(SystemExit):
             pdf_texto.main(
                 [str(self.pdf), str(self.saida), "--de", "10", "--ate", "5"]
@@ -162,10 +166,10 @@ class PdfTexto(unittest.TestCase):
         with self.assertRaises(SystemExit):
             pdf_texto.main([str(self.pdf), str(self.saida), "--de", "0"])
 
-    def test_de_grava_marcadores_de_pagina_reais(self):
+    def test_de_grava_marcadores_de_pagina_reais(self) -> None:
         import buscar_texto
 
-        def fake_rodar(cmd, timeout=None):
+        def fake_rodar(cmd: list[str], timeout: float | None = None) -> None:
             self.saida.write_text(
                 "pagina nove texto suficiente " * 4
                 + "\f"
@@ -195,7 +199,7 @@ class PdfTexto(unittest.TestCase):
         self.assertIn(10, pags)
         self.assertIn("Bento Jatobá", pags[10])
 
-    def test_ocr_pdf_linux_com_de_sem_ate_usa_end(self):
+    def test_ocr_pdf_linux_com_de_sem_ate_usa_end(self) -> None:
         import buscar_texto
 
         chamado = []
@@ -203,7 +207,7 @@ class PdfTexto(unittest.TestCase):
             b"%PDF-1.4\n1 0 obj << /Type /Pages /Count 15 >> endobj\n"
         )
 
-        def fake_rodar(cmd, timeout=None):
+        def fake_rodar(cmd: list[str], timeout: float | None = None) -> None:
             chamado.append(cmd)
             self.saida.write_text(
                 (
@@ -239,10 +243,10 @@ class PdfTexto(unittest.TestCase):
         self.assertIn("Bento Jatobá", pags[10])
         self.assertIn("Rita Curió", pags[11])
 
-    def test_ocr_pdf_ate_descarta_bloco_final_pulado(self):
+    def test_ocr_pdf_ate_descarta_bloco_final_pulado(self) -> None:
         import buscar_texto
 
-        def fake_rodar(cmd, timeout=None):
+        def fake_rodar(cmd: list[str], timeout: float | None = None) -> None:
             self.saida.write_text(
                 "pagina um\fpagina dois\f[OCR skipped on page(s) 3-10]",
                 "utf-8",

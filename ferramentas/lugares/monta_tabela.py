@@ -1,35 +1,32 @@
 #!/usr/bin/env python3
-(
-    """Refaz municipios.csv e distritos.csv a partir dos arquivos """
-    """do IBGE. Só precisa rodar se o IBGE publicar dado novo.\n"""
-    """\n"""
-    """Baixe dois arquivos, no navegador, e ponha na mesma pasta:\n"""
-    """\n"""
-    """  municipios_genealogia_e_alteracao_de_nome_e_grafia.pdf   """
-    """quem saiu de quem e o nome em cada censo, de 1872 a 2010\n"""
-    """    https://geoftp.ibge.gov.br/organizacao_do_territorio/es"""
-    """trutura_territorial/evolucao_da_divisao_territorial_do_bras"""
-    """il/evolucao_da_divisao_territorial_do_brasil_1872_2010/\n"""
-    """  Localidades_Brasil_shp.zip                               """
-    """onde fica cada sede e cada vila, em 2022\n"""
-    """    https://geoftp.ibge.gov.br/organizacao_do_territorio/es"""
-    """trutura_territorial/localidades/Localidades_do_Brasil/2022/\n"""
-    """\n"""
-    """Uso (precisa do pdftotext):\n"""
-    """  python3 ferramentas/lugares/monta_tabela.py PASTA\n"""
-    """\n"""
-    """Como ler a coluna "historia" de municipios.csv, na ordem """
-    """do tempo, separada por " | ":\n"""
-    """  de Prata              desmembrado de Prata\n"""
-    """  para Mantena          anexado a Mantena: deixou de ser """
-    """município\n"""
-    """  1911 Villa Platina    nome no censo ou na divisão de 1911\n"""
-    """  1940-2010             de 1940 a 2010, com o nome de hoje\n"""
-    """  1933 sede em Silves   era município, mas a sede ficava """
-    """em outro lugar\n"""
-    """  (?)                   o próprio IBGE avisa que as fontes """
-    """divergem ou que falta informação\n"""
-)
+"""Gera municipios.csv e distritos.csv a partir dos arquivos do IBGE.
+
+Só é preciso refazer as tabelas quando o IBGE publicar dados novos.
+Baixe os dois arquivos na mesma pasta:
+
+    municipios_genealogia_e_alteracao_de_nome_e_grafia.pdf
+        Origem e nomes dos municípios nos censos de 1872 a 2010.
+        https://geoftp.ibge.gov.br/organizacao_do_territorio/estrutura_territorial/evolucao_da_divisao_territorial_do_brasil/evolucao_da_divisao_territorial_do_brasil_1872_2010/
+    Localidades_Brasil_shp.zip
+        Localização das sedes e vilas em 2022.
+        https://geoftp.ibge.gov.br/organizacao_do_territorio/estrutura_territorial/localidades/Localidades_do_Brasil/2022/
+
+Com pdftotext disponível, execute:
+
+    python3 ferramentas/lugares/monta_tabela.py PASTA
+
+A coluna "historia" de municipios.csv usa " | " para separar os
+acontecimentos em ordem cronológica. Exemplos de leitura:
+
+    de Prata              desmembrado de Prata
+    para Mantena          anexado a Mantena, deixou de ser município
+    1911 Villa Platina    nome no censo ou na divisão de 1911
+    1940-2010             período em que usou o nome atual
+    1933 sede em Silves   município com sede em outro lugar
+    (?)                   fontes divergentes ou incompletas segundo o IBGE
+"""
+
+from __future__ import annotations
 
 import csv
 import re
@@ -37,6 +34,7 @@ import struct
 import subprocess
 import sys
 import zipfile
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -90,11 +88,8 @@ NOVOS = {
 }
 
 
-def colunas(pagina):
-    """
-    Cada página tem até quatro colunas lado a lado. Devolve o texto de cada
-    uma, de cima para baixo.
-    """
+def colunas(pagina: str) -> list[list[str]]:
+    """Separa as colunas de uma página na ordem de leitura."""
     linhas = pagina.splitlines()
     topo = next(
         (n for n, linha in enumerate(linhas) if CABECALHO in linha), None
@@ -102,7 +97,7 @@ def colunas(pagina):
     if topo is None:
         return []
     inicio = [m.start() for m in re.finditer(CABECALHO, linhas[topo])]
-    cols = [[] for _ in inicio]
+    cols: list[list[str]] = [[] for _ in inicio]
     for linha in linhas[topo + 1 :]:
         if linha.lstrip().startswith(SOBRA):
             continue
@@ -120,12 +115,21 @@ def colunas(pagina):
     return cols
 
 
-def genealogia(texto):
+def genealogia(texto: str) -> dict[str, tuple[str, list[list[str | int]]]]:
+    """Agrupa os fatos da divisão territorial por município.
+
+    Args:
+        texto: Texto do PDF com as colunas e quebras de página preservadas.
+
+    Returns:
+        Dicionário que associa cada código ao nome do município e à lista
+        de fatos. Cada fato contém o período e o nome ou um ato territorial.
+
+    Raises:
+        ValueError: Se um fato aparecer antes do primeiro código municipal.
     """
-    {código: (nome, [fatos])}. Fato é ("de", X), ("para", X), ("de volta",
-    X) ou (ano, ano, nome).
-    """
-    todos, topo, atual, sobra = {}, None, None, None
+    todos: dict[str, tuple[str, list[list[str | int]]]] = {}
+    topo, atual, sobra = None, None, None
     for pagina in texto.split("\f"):
         for coluna in colunas(pagina):
             for linha in coluna:
@@ -166,8 +170,13 @@ def genealogia(texto):
                         # código
                     ):
                         fato, nome = sobra
-                        fato[-1] = fato[-1][: -len(nome)].strip()
-                    todos[codigo[1]] = (nome, atual := [])
+                        fato[-1] = str(fato[-1])[: -len(nome)].strip()
+                    if not isinstance(nome, str):
+                        raise ValueError(
+                            f"Nome ausente para o município {codigo[1]}"
+                        )
+                    atual: list[list[str | int]] = []
+                    todos[str(codigo[1])] = (nome, atual)
                     topo = sobra = None
                     continue
                 if atual is None:
@@ -188,20 +197,20 @@ def genealogia(texto):
                 elif re.match(r"(?:desmem|anex)", s):
                     atual.append(["ato", s])
                 elif atual:
-                    atual[-1][-1] += " " + s
+                    atual[-1][-1] = f"{atual[-1][-1]} {s}"
                     sobra = (atual[-1], s)
                 else:
                     atual.append(["ato", s])
     return todos
 
 
-def resumo(nome, fatos):
+def resumo(nome: str, fatos: Sequence[Sequence[str | int]]) -> str:
     """A história de um município em uma linha só."""
     r = []
     for f in fatos:
         if f[0] == "ato":
-            duvida = " (?)" if "(1)" in f[1] else ""
-            ato = re.sub(r"\s*\(1\)\s*", " ", f[1]).strip()
+            duvida = " (?)" if "(1)" in str(f[1]) else ""
+            ato = re.sub(r"\s*\(1\)\s*", " ", str(f[1])).strip()
             volta = re.match(
                 r"anexado (?:a|ao|à) (.+?),? e desmembrado de (.+)", ato
             )
@@ -222,19 +231,26 @@ def resumo(nome, fatos):
         else:
             anos, como, _, volta = (
                 str(f[0]) if f[0] == f[1] else f"{f[0]}-{f[1]}",
-                *re.sub(r"(desmembrado de) \d{4} ", r"\1 ", f[2]).partition(
-                    " e desmembrado de "
-                ),
+                *re.sub(
+                    r"(desmembrado de) \d{4} ", r"\1 ", str(f[2])
+                ).partition(" e desmembrado de "),
             )
             r.append(anos if como == nome else f"{anos} {como}")
             r += [f"de {volta}"] if volta else []
     return re.sub(r"^sede em ", "de ", " | ".join(r))
 
 
-def localidades(caminho):
-    """
-    Lê o .dbf de dentro do .zip, sem biblioteca: só as sedes de município e
-    as vilas, que são sedes de distrito.
+def localidades(caminho: Path | str) -> Iterator[dict[str, str]]:
+    """Lê os registros da primeira tabela DBF do arquivo do IBGE.
+
+    Args:
+        caminho: Caminho para o ZIP de localidades.
+
+    Yields:
+        Um dicionário por registro, com os campos decodificados como texto.
+
+    Raises:
+        zipfile.BadZipFile: Se o arquivo ZIP for inválido.
     """
     with zipfile.ZipFile(caminho) as z:
         b = z.read(next(n for n in z.namelist() if n.lower().endswith(".dbf")))
@@ -255,7 +271,7 @@ def localidades(caminho):
         }
 
 
-def main(argv=None):
+def main(argv: Sequence[str] | None = None) -> None:
     a = argv if argv is not None else sys.argv[1:]
     if len(a) != 1:
         sys.exit(__doc__)

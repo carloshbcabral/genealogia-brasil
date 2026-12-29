@@ -1,36 +1,22 @@
 #!/usr/bin/env python3
-(
-    """Confere o que você descobriu antes de mandar para o repositório.\n"""
-    """\n"""
-    """Lê minha-familia/PARA-O-REPOSITORIO.md, uma ficha por novidade, e """
-    """diz:\n"""
-    """\n"""
-    """  - quais ainda não foram mandadas;\n"""
-    """  - o que falta preencher;\n"""
-    """  - o que já está no repositório (mesmo endereço ou mesmo título),"""
-    """ olhando o projeto de hoje\n"""
-    """    quando há internet, e não só a sua cópia, que pode estar """
-    """velha;\n"""
-    """  - se escapou dado de família: nome da sua lista, código, link """
-    """ou documento.\n"""
-    """\n"""
-    """  ver       mostra as fichas (é o padrão)\n"""
-    """  texto     procura nome da família e dado pessoal em outros """
-    """arquivos,\n"""
-    """            como os que você mudou para o pull request\n"""
-    """  mandada   marca uma ficha como mandada, com o link do pull """
-    """request\n"""
-    """\n"""
-    """Uso:\n"""
-    """  python3 ferramentas/novidades.py\n"""
-    """  python3 ferramentas/novidades.py texto fontes/lista.md """
-    """metodos/01-caminhos.md\n"""
-    """  python3 ferramentas/novidades.py mandada "Livros da """
-    """filarmônica" --link https://...\n"""
-    """\n"""
-    """Não manda nada para lugar nenhum. Quem manda é o Claude, com o """
-    """seu sim (roteiro contribuir).\n"""
-)
+"""Revisa contribuições e procura dados pessoais antes da publicação.
+
+O comando ver lê minha-familia/PARA-O-REPOSITORIO.md. Para cada ficha,
+indica campos incompletos, possíveis duplicatas e dados familiares.
+Quando há conexão, consulta a versão mais recente do repositório.
+
+O comando texto verifica arquivos avulsos. O comando mandada registra
+na ficha o endereço de uma contribuição já enviada.
+
+Uso:
+    python3 ferramentas/novidades.py
+    python3 ferramentas/novidades.py texto fontes/lista.md metodos/guia.md
+    python3 ferramentas/novidades.py mandada "Livros da filarmônica" --link URL
+
+Nenhum desses comandos publica arquivos ou cria um pedido de inclusão.
+"""
+
+from __future__ import annotations
 
 import argparse
 import functools
@@ -40,6 +26,7 @@ import re
 import subprocess
 import sys
 import tarfile
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -71,9 +58,12 @@ CAMPOS = {
 }
 
 
-def fichas(texto):
+Pares = dict[tuple[str, str], str]
+
+
+def fichas(texto: str) -> list[tuple[str, dict[str, str], str]]:
     """[(título, {campo: valor}, texto da ficha)], sem os exemplos."""
-    saida = []
+    saida: list[tuple[str, dict[str, str], str]] = []
     for bloco in re.split(r"(?m)^## +", texto)[1:]:
         titulo, _, corpo = bloco.partition("\n")
         if titulo.lower().startswith("exemplo"):
@@ -89,7 +79,7 @@ def fichas(texto):
     return saida
 
 
-def situacao(campos):
+def situacao(campos: dict[str, str]) -> str:
     s = campos.get("situação", "").lower()
     return (
         "mandada"
@@ -100,7 +90,7 @@ def situacao(campos):
     )
 
 
-def faltam(campos):
+def faltam(campos: dict[str, str]) -> list[str]:
     tipo = (
         "método"
         if nomes.sem_acento(campos.get("tipo", ""))
@@ -108,10 +98,12 @@ def faltam(campos):
         .startswith("metodo")
         else ""
     )
-    return [c for c in CAMPOS[tipo] if not campos.get(c.split(",")[0].lower())]
+    return [
+        c for c in CAMPOS[tipo] if not campos.get(c.split(",")[0].lower(), "")
+    ]
 
 
-def enderecos(texto):
+def enderecos(texto: str) -> set[str]:
     """Endereços sem http, www, barra final e pontuação."""
     achados = re.findall(r"https?://[^\s)>\]\"'`|]+", texto)
     return {
@@ -119,15 +111,16 @@ def enderecos(texto):
     }
 
 
-def chave(texto):
+def chave(texto: str) -> str:
     """Só as palavras, sem acento, em minúscula."""
-    return " ".join(re.findall(r"[a-z0-9]+", nomes.sem_acento(texto).lower()))
+    normalizado = nomes.sem_acento(texto).lower()
+    return " ".join(m.group() for m in re.finditer(r"[a-z0-9]+", normalizado))
 
 
-def ja_existe(titulo, bloco, repositorio):
-    """
-    Arquivos do repositório que já têm o mesmo endereço ou o mesmo título.
-    """
+def ja_existe(
+    titulo: str, bloco: str, repositorio: dict[str, str]
+) -> Iterator[str]:
+    """Localiza arquivos que já contêm o mesmo endereço ou título."""
     meus = {e for e in enderecos(bloco) if "/" in e}
     nome = chave(titulo)
     for arquivo, texto in repositorio.items():
@@ -138,23 +131,23 @@ def ja_existe(titulo, bloco, repositorio):
             yield f"{arquivo} (mesmo título)"
 
 
-def pares_da_lista(lista):
+def pares_da_lista(lista: Iterable[dict[str, str]]) -> Pares:
     """{(nome, sobrenome): pessoa} para cada forma de cada nome da lista."""
     pares = {}
     for pessoa in lista:
         for forma in [pessoa["nome"], *nomes.partes(pessoa["outras_formas"])]:
             p = nomes.palavras(forma)
-            for par in [(p[0], x) for x in p[1:]] + [tuple(p[-2:])] * (
-                len(p) > 1
-            ):
-                pares.setdefault(par, pessoa["nome"])
+            if len(p) >= 2:
+                for palavra in p[1:]:
+                    pares.setdefault((p[0], palavra), pessoa["nome"])
+                pares.setdefault((p[-2], p[-1]), pessoa["nome"])
     return pares
 
 
-def _tokens_com_linha(texto):
-    """
-    Extrai tokens (palavra_normalizada, numero_da_linha), juntando
-    hifenização e preservando M.el.
+def _tokens_com_linha(texto: str) -> list[tuple[str, int]]:
+    """Associa palavras normalizadas às linhas do texto.
+
+    Reúne palavras hifenizadas sem perder abreviações como M.el.
     """
     limpo = (
         texto.replace("º", "o")
@@ -205,7 +198,12 @@ def _tokens_com_linha(texto):
     return saida
 
 
-def _casa_palavra(palavra_texto, palavra_lista, prenome=False, rx_cache=None):
+def _casa_palavra(
+    palavra_texto: str,
+    palavra_lista: str,
+    prenome: bool = False,
+    rx_cache: dict[str, re.Pattern[str]] | None = None,
+) -> bool:
     if palavra_texto == palavra_lista:
         return True
     if prenome and palavra_lista in nomes.GRUPO:
@@ -232,10 +230,17 @@ def _casa_palavra(palavra_texto, palavra_lista, prenome=False, rx_cache=None):
     return False
 
 
-def ocorrencias_da_familia(texto, pares):
-    """
-    Devolve [(linha, pessoa)] para pares adjacentes (inclusive com grafia,
-    abreviação ou quebra de linha).
+def ocorrencias_da_familia(texto: str, pares: Pares) -> list[tuple[int, str]]:
+    """Localiza pares de nomes consecutivos, inclusive entre linhas.
+
+    Args:
+        texto: Conteúdo a revisar antes da publicação.
+        pares: Mapa de pares de palavras para pessoas, criado por
+            pares_da_lista.
+
+    Returns:
+        Uma lista de pares de linha e pessoa, incluindo variantes de grafia
+        e abreviações.
     """
     if not pares:
         return []
@@ -279,15 +284,12 @@ def ocorrencias_da_familia(texto, pares):
     return achados
 
 
-def nomes_da_familia(texto, pares):
-    """
-    Quem da lista aparece com nome e sobrenome, ou com os dois últimos
-    sobrenomes.
-    """
+def nomes_da_familia(texto: str, pares: Pares) -> list[str]:
+    """Busca pessoas por nome e sobrenome ou por dois sobrenomes."""
     return [pessoa for _, pessoa in ocorrencias_da_familia(texto, pares)]
 
 
-def alertas(texto, pares):
+def alertas(texto: str, pares: Pares) -> list[str]:
     avisos = [
         f"parece {t}"
         for linha in texto.split("\n")
@@ -299,7 +301,7 @@ def alertas(texto, pares):
     return list(dict.fromkeys(avisos))
 
 
-def repositorio(raiz=RAIZ):
+def repositorio(raiz: Path = RAIZ) -> dict[str, str]:
     return {
         p.relative_to(raiz).as_posix(): p.read_text("utf-8")
         for d in ONDE
@@ -307,10 +309,17 @@ def repositorio(raiz=RAIZ):
     }
 
 
-def projeto_de_hoje(raiz=RAIZ, projeto=PROJETO):
-    """
-    ({arquivo: texto} do projeto como está hoje, recado). Só lê: não muda
-    nenhum arquivo desta cópia.
+def projeto_de_hoje(
+    raiz: Path = RAIZ, projeto: str = PROJETO
+) -> tuple[dict[str, str], str]:
+    """Consulta o repositório sem alterar a cópia local.
+
+    Args:
+        raiz: Diretório da cópia local.
+        projeto: Identificador do repositório remoto.
+
+    Returns:
+        Um par com o mapa de arquivos para textos e a mensagem da consulta.
     """
     if not (raiz / ".git").exists():
         return (
@@ -321,7 +330,7 @@ def projeto_de_hoje(raiz=RAIZ, projeto=PROJETO):
             ),
         )
 
-    def git(*args):
+    def git(*args: str) -> bytes:
         r = subprocess.run(
             ["git", "-C", str(raiz), *args],
             capture_output=True,
@@ -374,7 +383,7 @@ def projeto_de_hoje(raiz=RAIZ, projeto=PROJETO):
     )
 
 
-def cmd_ver(args, pares):
+def cmd_ver(args: argparse.Namespace, pares: Pares) -> int:
     if not args.fichas.exists():
         print(
             f"Ainda não há {args.fichas.name}. Copie de modelos/ "
@@ -411,7 +420,7 @@ def cmd_ver(args, pares):
     return 1 if parar else 0
 
 
-def cmd_texto(args, pares):
+def cmd_texto(args: argparse.Namespace, pares: Pares) -> int:
     ruim = 0
     for caminho in args.arquivos:
         conteudo = Path(caminho).read_text("utf-8")
@@ -435,7 +444,7 @@ def cmd_texto(args, pares):
     return 1 if ruim else 0
 
 
-def cmd_mandada(args):
+def cmd_mandada(args: argparse.Namespace) -> int:
     texto = args.fichas.read_text("utf-8")
     alvo = [t for t, _, _ in fichas(texto) if chave(t) == chave(args.titulo)]
     if len(alvo) != 1:
@@ -461,7 +470,7 @@ def cmd_mandada(args):
     return 0
 
 
-def main():
+def main() -> None:
     p = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,

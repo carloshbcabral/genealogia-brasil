@@ -11,6 +11,8 @@ Uso:
 Matrícula de pessoa viva é dado pessoal: não publique.
 """
 
+from __future__ import annotations
+
 import datetime as dt
 import re
 import sys
@@ -32,10 +34,19 @@ FICHA = (
 )
 
 
-def digito(base30):
-    """
-    Calcula os dois dígitos verificadores (módulo 11, Provimento 3/2009 e
-    63/2017 do CNJ).
+def digito(base30: str | int) -> str:
+    """Calcula os dois dígitos verificadores da matrícula civil.
+
+    Usa o módulo 11 dos Provimentos 3/2009 e 63/2017 do CNJ.
+
+    Args:
+        base30: Base da matrícula, com ou sem pontuação.
+
+    Returns:
+        Dois dígitos em texto, preservando o zero inicial.
+
+    Raises:
+        ValueError: A base não contém exatamente 30 algarismos.
     """
     b = re.sub(r"\D", "", str(base30))
     if len(b) != 30:
@@ -50,7 +61,7 @@ def digito(base30):
     return f"{d1}{d2}"
 
 
-def conferir(matricula):
+def conferir(matricula: str | int) -> tuple[bool, str]:
     """Devolve (certo?, dígito esperado) para uma matrícula de 32 números."""
     n = re.sub(r"\D", "", str(matricula))
     if len(n) != 32:
@@ -59,7 +70,18 @@ def conferir(matricula):
     return n[30:] == esperado, esperado
 
 
-def ler(matricula):
+def ler(matricula: str) -> dict[str, str]:
+    """Separa os campos da matrícula de registro civil.
+
+    Args:
+        matricula: Número completo, com ou sem pontuação.
+
+    Returns:
+        Campos identificados e avisos sobre o ano e os dígitos.
+
+    Raises:
+        ValueError: Tamanho, código de registro ou tipo de livro inválido.
+    """
     n = re.sub(r"\D", "", matricula)
     if len(n) != 32:
         raise ValueError(f"a matrícula tem 32 números; aqui há {len(n)}")

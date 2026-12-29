@@ -1,3 +1,7 @@
+"""Testa a revisão de vínculos e datas da árvore."""
+
+from __future__ import annotations
+
 import json
 import sys
 import tempfile
@@ -13,18 +17,18 @@ EXEMPLO = RAIZ / "exemplo" / "arvore" / "dados"
 
 class Auditar(unittest.TestCase):
     # typing.override só existe na biblioteca padrão a partir do Python 3.12.
-    def setUp(self):  # ty: ignore[missing-override-decorator]
+    def setUp(self) -> None:  # ty: ignore[missing-override-decorator]
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dados = Path(self.tmp.name)
 
-    def grava(self, **arquivos):
+    def grava(self, **arquivos: object) -> None:
         for nome, conteudo in arquivos.items():
             (self.dados / f"{nome}.json").write_text(
                 json.dumps(conteudo, ensure_ascii=False), "utf-8"
             )
 
-    def test_pendurados_atravessam_lacunas_sem_contar_pistas(self):
+    def test_pendurados_atravessam_lacunas_sem_contar_pistas(self) -> None:
         self.grava(
             pessoas={
                 "pessoas": [
@@ -43,7 +47,7 @@ class Auditar(unittest.TestCase):
             [(2, 2), (4, 1), (3, 0), (8, 0), (10, 0)],
         )
 
-    def test_exemplo_sem_erros_e_com_passos_fracos(self):
+    def test_exemplo_sem_erros_e_com_passos_fracos(self) -> None:
         r = auditar.auditar(EXEMPLO, hoje=2026)
         self.assertEqual(r["erros"], [])
         self.assertEqual(r["avisos"], [])
@@ -52,7 +56,9 @@ class Auditar(unittest.TestCase):
         # resumo. Por isso ele abre a lista.
         self.assertEqual(r["passos_fracos"][0]["pos"], 12)
 
-    def test_passo_provado_com_documento_lido_so_em_resumo_gera_aviso(self):
+    def test_passo_provado_com_documento_lido_so_em_resumo_gera_aviso(
+        self,
+    ) -> None:
         self.grava(
             pessoas={
                 "pessoas": [
@@ -115,7 +121,7 @@ class Auditar(unittest.TestCase):
             )
         )
 
-    def test_contas_impossiveis_geram_erros(self):
+    def test_contas_impossiveis_geram_erros(self) -> None:
         self.grava(
             pessoas={
                 "pessoas": [
@@ -180,7 +186,7 @@ class Auditar(unittest.TestCase):
         self.assertIn("apenas 92 dias de diferença", avisos)
         self.assertIn("difere 10 anos de batismo-ruim", avisos)
 
-    def test_mae_acima_de_55_e_pai_morto_mais_de_um_ano_antes(self):
+    def test_mae_acima_de_55_e_pai_morto_mais_de_um_ano_antes(self) -> None:
         self.grava(
             pessoas={
                 "pessoas": [
@@ -220,7 +226,7 @@ class Auditar(unittest.TestCase):
             )
         )
 
-    def test_implexo_invalido_e_sexo_trocado(self):
+    def test_implexo_invalido_e_sexo_trocado(self) -> None:
         self.grava(
             pessoas={
                 "pessoas": [
@@ -267,7 +273,7 @@ class Auditar(unittest.TestCase):
         self.assertIn("sexo diferente da posição canônica 4", erros)
         self.assertIn("mesmo_que inválido (99)", erros)
 
-    def test_antepassado_acima_de_ponteiro_gera_erro(self):
+    def test_antepassado_acima_de_ponteiro_gera_erro(self) -> None:
         self.grava(
             pessoas={
                 "pessoas": [
@@ -314,7 +320,7 @@ class Auditar(unittest.TestCase):
             )
         )
 
-    def test_data_aproximada_e_nasc_sem_ano_usando_anos(self):
+    def test_data_aproximada_e_nasc_sem_ano_usando_anos(self) -> None:
         self.grava(
             pessoas={
                 "pessoas": [
@@ -362,7 +368,7 @@ class Auditar(unittest.TestCase):
             )
         )
 
-    def test_casamento_e_citacao_nao_viram_morte(self):
+    def test_casamento_e_citacao_nao_viram_morte(self) -> None:
         self.grava(
             pessoas={
                 "pessoas": [
