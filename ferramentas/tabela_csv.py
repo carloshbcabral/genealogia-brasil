@@ -33,9 +33,20 @@ def detectar(caminho, obrigatorias):
 
 
 def ler(caminho, colunas, obrigatorias, chave):
-    """
-    Lê um CSV para lista de dicionários, aceitando ; , ou tab e UTF-8 ou
-    cp1252.
+    """Lê registros de uma planilha em UTF-8 ou Windows-1252.
+
+    Args:
+        caminho: Arquivo CSV a consultar.
+        colunas: Campos esperados, preenchidos com texto vazio se ausentes.
+        obrigatorias: Colunas que devem constar no cabeçalho.
+        chave: Coluna que precisa ter valor para a linha entrar na lista.
+
+    Returns:
+        Lista de dicionários, vazia se o arquivo não existir. Preserva as
+        colunas adicionais encontradas no arquivo.
+
+    Raises:
+        SystemExit: Não foi possível identificar o cabeçalho.
     """
     p = Path(caminho)
     if not p.exists():
@@ -64,9 +75,7 @@ def ler(caminho, colunas, obrigatorias, chave):
 
 
 def proteger(valor):
-    """
-    Põe espaço na frente de =, +, - ou @ para a planilha não ler como conta.
-    """
+    """Põe um espaço antes de =, +, - ou @ para evitar fórmulas."""
     texto = str(valor or "")
     return " " + texto if texto[:1] in FORMULAS else texto
 
@@ -80,8 +89,13 @@ def em_texto(valores, sinal=";"):
 
 
 def gravar(caminho, linhas, colunas, sinal=";"):
-    """
-    Grava a planilha inteira em arquivo temporário único e troca de uma vez.
+    """Substitui a planilha após concluir a escrita do arquivo temporário.
+
+    Args:
+        caminho: Destino da planilha.
+        linhas: Registros em forma de dicionários.
+        colunas: Campos iniciais, na ordem de saída.
+        sinal: Separador entre campos.
     """
     p = Path(caminho)
     p.parent.mkdir(parents=True, exist_ok=True)

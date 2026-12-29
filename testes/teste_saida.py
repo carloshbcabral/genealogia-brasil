@@ -17,10 +17,7 @@ FALTA = """no fim do script, antes do main(), ponha:
 
 
 class Acentos(unittest.TestCase):
-    """
-    O PYTHONIOENCODING imita, em qualquer sistema, o Windows com a saída
-    lida por outro programa.
-    """
+    """Simula a saída do Windows com PYTHONIOENCODING."""
 
     def roda(self, *comando, tabela="cp1252"):
         ambiente = {**os.environ, "PYTHONIOENCODING": tabela}

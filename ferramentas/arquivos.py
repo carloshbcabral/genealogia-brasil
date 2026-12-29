@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guarda, dá nome e lista os papéis da família.
+r"""Guarda, dá nome e lista os papéis da família.
 
   ver      o que está na entrada, repetido, sem índice ou sem texto ao lado
   guardar  dá o nome certo, põe na pasta certa e anota no índice
@@ -7,8 +7,8 @@
 
 Uso:
   python3 arquivos.py ver
-  python3 arquivos.py guardar minha-familia/entrada/IMG_2031.jpg --ano 1871 \\
-      --tipo casamento --de "Bento Jatobá" --de "Rita Curió" --lido imagem \\
+  python3 arquivos.py guardar minha-familia/entrada/IMG_2031.jpg --ano 1871 \
+      --tipo casamento --de "Bento Jatobá" --de "Rita Curió" --lido imagem \
       --resumo "Casamento na Vila do Ipê. Diz os pais dos dois."
   python3 arquivos.py achar "Bento Jatobá"
 
@@ -84,6 +84,15 @@ def gravar(casa, linhas):
 
 
 def todos(casa, pastas):
+    """Percorre as pastas do acervo em ordem de nome.
+
+    Args:
+        casa: Diretório da família.
+        pastas: Subpastas a percorrer na ordem fornecida.
+
+    Yields:
+        Caminho de cada arquivo cujo nome não começa com ponto.
+    """
     for pasta in pastas:
         for p in sorted((casa / pasta).rglob("*")):
             if p.is_file() and not p.name.startswith("."):
@@ -91,9 +100,15 @@ def todos(casa, pastas):
 
 
 def iguais(caminhos):
-    """
-    Grupos de arquivos com o mesmo conteúdo. Só lê inteiro o que tem o mesmo
-    tamanho.
+    """Agrupa arquivos de conteúdo idêntico.
+
+    Só lê o conteúdo dos arquivos que têm o mesmo tamanho.
+
+    Args:
+        caminhos: Arquivos a comparar.
+
+    Returns:
+        Lista de grupos com pelo menos dois caminhos cada.
     """
     por_tamanho, grupos = {}, {}
     for p in caminhos:
