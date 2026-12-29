@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ferramentas"))
 import buscar_texto
@@ -203,6 +204,42 @@ class Busca(unittest.TestCase):
             buscar_texto.limpar_regex(r"curi[oó]\s+jatob[aá]"), re.IGNORECASE
         )
         self.assertTrue(rx.search(buscar_texto.limpar("Rita Curió   Jatobá")))
+
+    def test_le_arquivo_salvo_no_windows(self) -> None:
+        """Preserva acentos e normaliza quebras de linha de arquivos locais."""
+        texto = "Bento Jatobá\nRita Curió\n"
+        texto_windows = texto.replace("\n", "\r\n")
+        with tempfile.TemporaryDirectory() as pasta:
+            arquivo = Path(pasta) / "livro.txt"
+            for formato in ("utf-8", "utf-8-sig", "cp1252", "utf-16"):
+                with self.subTest(formato=formato):
+                    arquivo.write_bytes(texto_windows.encode(formato))
+                    self.assertEqual(buscar_texto.ler_texto(arquivo), texto)
+
+            arquivo.write_bytes(texto.encode("utf-8") + b"\xff")
+            self.assertIn("Rita Curió", buscar_texto.ler_texto(arquivo))
+
+            com_falhas = "Rita Curió \ufffd \ufffd \ufffd"
+            arquivo.write_text(com_falhas, encoding="utf-8")
+            self.assertEqual(buscar_texto.ler_texto(arquivo), com_falhas)
+
+    def test_lista_de_nomes_salva_no_windows(self) -> None:
+        """Lê com --lista os nomes exportados pelo Excel no Windows."""
+        with tempfile.TemporaryDirectory() as pasta:
+            livro = Path(pasta) / "livro.txt"
+            lista = Path(pasta) / "sobrenomes.txt"
+            livro.write_text("o tenente Bento Jatobá casou", encoding="utf-8")
+            argumentos = ["buscar_texto.py", str(livro), "--lista", str(lista)]
+            for formato in ("utf-8-sig", "cp1252"):
+                with self.subTest(formato=formato):
+                    lista.write_bytes("Jatobá\r\nCurió\r\n".encode(formato))
+                    saida = io.StringIO()
+                    with (
+                        patch.object(sys, "argv", argumentos),
+                        contextlib.redirect_stdout(saida),
+                    ):
+                        buscar_texto.main()
+                    self.assertIn("Jatobá: 1", saida.getvalue())
 
     def test_arquivo_inexistente_com_extensao_da_erro(self) -> None:
         with tempfile.TemporaryDirectory() as t:
