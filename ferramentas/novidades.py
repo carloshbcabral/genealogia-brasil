@@ -1,27 +1,39 @@
 #!/usr/bin/env python3
-"""Confere o que você descobriu antes de mandar para o repositório.
+(
+    """Confere o que você descobriu antes de mandar para o repositório.\n"""
+    """\n"""
+    """Lê minha-familia/PARA-O-REPOSITORIO.md, uma ficha por novidade, e """
+    """diz:\n"""
+    """\n"""
+    """  - quais ainda não foram mandadas;\n"""
+    """  - o que falta preencher;\n"""
+    """  - o que já está no repositório (mesmo endereço ou mesmo título),"""
+    """ olhando o projeto de hoje\n"""
+    """    quando há internet, e não só a sua cópia, que pode estar """
+    """velha;\n"""
+    """  - se escapou dado de família: nome da sua lista, código, link """
+    """ou documento.\n"""
+    """\n"""
+    """  ver       mostra as fichas (é o padrão)\n"""
+    """  texto     procura nome da família e dado pessoal em outros """
+    """arquivos,\n"""
+    """            como os que você mudou para o pull request\n"""
+    """  mandada   marca uma ficha como mandada, com o link do pull """
+    """request\n"""
+    """\n"""
+    """Uso:\n"""
+    """  python3 ferramentas/novidades.py\n"""
+    """  python3 ferramentas/novidades.py texto fontes/lista.md """
+    """metodos/01-caminhos.md\n"""
+    """  python3 ferramentas/novidades.py mandada "Livros da """
+    """filarmônica" --link https://...\n"""
+    """\n"""
+    """Não manda nada para lugar nenhum. Quem manda é o Claude, com o """
+    """seu sim (roteiro contribuir).\n"""
+)
 
-Lê minha-familia/PARA-O-REPOSITORIO.md, uma ficha por novidade, e diz:
-
-  - quais ainda não foram mandadas;
-  - o que falta preencher;
-  - o que já está no repositório (mesmo endereço ou mesmo título), olhando o projeto de hoje
-    quando há internet, e não só a sua cópia, que pode estar velha;
-  - se escapou dado de família: nome da sua lista, código, link ou documento.
-
-  ver       mostra as fichas (é o padrão)
-  texto     procura nome da família e dado pessoal em outros arquivos,
-            como os que você mudou para o pull request
-  mandada   marca uma ficha como mandada, com o link do pull request
-
-Uso:
-  python3 ferramentas/novidades.py
-  python3 ferramentas/novidades.py texto fontes/lista.md metodos/01-caminhos.md
-  python3 ferramentas/novidades.py mandada "Livros da filarmônica" --link https://...
-
-Não manda nada para lugar nenhum. Quem manda é o Claude, com o seu sim (roteiro contribuir).
-"""
 import argparse
+import functools
 import io
 import os
 import re
@@ -31,17 +43,31 @@ import tarfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import grafias  # noqa: E402
-import nomes  # noqa: E402
-from confere import dados_pessoais  # noqa: E402
+import grafias
+import nomes
+from confere import dados_pessoais
 
 RAIZ = Path(__file__).resolve().parent.parent
 FICHAS = RAIZ / "minha-familia" / "PARA-O-REPOSITORIO.md"
 ONDE = ("fontes", "metodos", ".claude/skills")
 PROJETO = "https://github.com/jotage0410/genealogia-brasil"
 CAMPOS = {
-    "método": ["Para que serve", "Como fazer", "Exemplo", "Testei", "Quando engana", "Dia"],
-    "": ["Endereço", "O que tem", "Para que serve", "Como usar", "Testei", "Dia"],
+    "método": [
+        "Para que serve",
+        "Como fazer",
+        "Exemplo",
+        "Testei",
+        "Quando engana",
+        "Dia",
+    ],
+    "": [
+        "Endereço",
+        "O que tem",
+        "Para que serve",
+        "Como usar",
+        "Testei",
+        "Dia",
+    ],
 }
 
 
@@ -53,26 +79,44 @@ def fichas(texto):
         if titulo.lower().startswith("exemplo"):
             continue
         campos = {}
-        for m in re.finditer(r"(?ms)^- ([^:\n]+):(.*?)(?=^- [^:\n]+:|\Z)", corpo):
-            campos[m.group(1).split(",")[0].strip().lower()] = m.group(2).strip()
+        for m in re.finditer(
+            r"(?ms)^- ([^:\n]+):(.*?)(?=^- [^:\n]+:|\Z)", corpo
+        ):
+            campos[m.group(1).split(",")[0].strip().lower()] = m.group(
+                2
+            ).strip()
         saida.append((titulo.strip(), campos, bloco))
     return saida
 
 
 def situacao(campos):
     s = campos.get("situação", "").lower()
-    return "mandada" if s.startswith("mandada") else "não vai" if s.startswith("não") else "nova"
+    return (
+        "mandada"
+        if s.startswith("mandada")
+        else "não vai"
+        if s.startswith("não")
+        else "nova"
+    )
 
 
 def faltam(campos):
-    tipo = "método" if nomes.sem_acento(campos.get("tipo", "")).lower().startswith("metodo") else ""
+    tipo = (
+        "método"
+        if nomes.sem_acento(campos.get("tipo", ""))
+        .lower()
+        .startswith("metodo")
+        else ""
+    )
     return [c for c in CAMPOS[tipo] if not campos.get(c.split(",")[0].lower())]
 
 
 def enderecos(texto):
     """Endereços sem http, www, barra final e pontuação."""
     achados = re.findall(r"https?://[^\s)>\]\"'`|]+", texto)
-    return {re.sub(r"^https?://(www\.)?", "", a).rstrip("/.,;") for a in achados}
+    return {
+        re.sub(r"^https?://(www\.)?", "", a).rstrip("/.,;") for a in achados
+    }
 
 
 def chave(texto):
@@ -81,13 +125,15 @@ def chave(texto):
 
 
 def ja_existe(titulo, bloco, repositorio):
-    """Arquivos do repositório que já têm o mesmo endereço ou o mesmo título."""
+    """
+    Arquivos do repositório que já têm o mesmo endereço ou o mesmo título.
+    """
     meus = {e for e in enderecos(bloco) if "/" in e}
     nome = chave(titulo)
     for arquivo, texto in repositorio.items():
         iguais = meus & enderecos(texto)
         if iguais:
-            yield f"{arquivo} (endereço {sorted(iguais)[0]})"
+            yield f"{arquivo} (endereço {min(iguais)})"
         elif len(nome.split()) >= 2 and f" {nome} " in f" {chave(texto)} ":
             yield f"{arquivo} (mesmo título)"
 
@@ -98,16 +144,28 @@ def pares_da_lista(lista):
     for pessoa in lista:
         for forma in [pessoa["nome"], *nomes.partes(pessoa["outras_formas"])]:
             p = nomes.palavras(forma)
-            for par in [(p[0], x) for x in p[1:]] + [tuple(p[-2:])] * (len(p) > 1):
+            for par in [(p[0], x) for x in p[1:]] + [tuple(p[-2:])] * (
+                len(p) > 1
+            ):
                 pares.setdefault(par, pessoa["nome"])
     return pares
 
 
 def _tokens_com_linha(texto):
-    """Extrai tokens (palavra_normalizada, numero_da_linha), juntando hifenização e preservando M.el."""
-    limpo = texto.replace("º", "o").replace("ª", "a").replace("°", "o").replace("’", "'").replace("ʼ", "'")
+    """
+    Extrai tokens (palavra_normalizada, numero_da_linha), juntando
+    hifenização e preservando M.el.
+    """
+    limpo = (
+        texto.replace("º", "o")
+        .replace("ª", "a")
+        .replace("°", "o")
+        .replace("\u2019", "'")
+        .replace("\u02bc", "'")
+    )
     linhas = limpo.splitlines()
-    # Junta palavra partida por hífen no fim da linha (ex.: "Jato-\nbá" -> "Jatobá") mantendo a linha inicial
+    # Junta palavra partida por hífen no fim da linha (ex.: "Jato-\nbá" ->
+    # "Jatobá") mantendo a linha inicial
     # e devolvendo o resto da linha seguinte para ser lido no número dela.
     juntadas = []
     idx = 0
@@ -132,7 +190,11 @@ def _tokens_com_linha(texto):
 
     saida = []
     for num, ln in juntadas:
-        sem = "".join(c for c in nomes.unicodedata.normalize("NFD", ln) if not nomes.unicodedata.combining(c))
+        sem = "".join(
+            c
+            for c in nomes.unicodedata.normalize("NFD", ln)
+            if not nomes.unicodedata.combining(c)
+        )
         sem = re.sub(r"\b([dD])'(?=\w)", r"\1 ", sem)
         sem = re.sub(r"\b([Ss])ant[ao]?[ ']+[Aa]nn?a\b", r"\1antana", sem)
         sem = re.sub(r"(?<=\w)['-](?=\w)", "", sem)
@@ -149,9 +211,18 @@ def _casa_palavra(palavra_texto, palavra_lista, prenome=False, rx_cache=None):
     if prenome and palavra_lista in nomes.GRUPO:
         if palavra_texto in nomes.PRENOMES[nomes.GRUPO[palavra_lista]]:
             return True
-        if palavra_texto in nomes.GRUPO and nomes.GRUPO[palavra_texto] != nomes.GRUPO[palavra_lista]:
+        if (
+            palavra_texto in nomes.GRUPO
+            and nomes.GRUPO[palavra_texto] != nomes.GRUPO[palavra_lista]
+        ):
             return False
-    if len(palavra_lista) > 3 and palavra_lista.isalpha() and palavra_texto.isalpha():
+    if (
+        len(palavra_lista) > 3
+        and palavra_lista.isalpha()
+        and palavra_texto.isalpha()
+    ):
+        if rx_cache is None:
+            rx_cache = {}
         rx = rx_cache.get(palavra_lista)
         if rx is None:
             rx = re.compile(grafias.expressao(palavra_lista))
@@ -162,48 +233,102 @@ def _casa_palavra(palavra_texto, palavra_lista, prenome=False, rx_cache=None):
 
 
 def ocorrencias_da_familia(texto, pares):
-    """Devolve [(linha, pessoa)] para pares adjacentes (inclusive com grafia, abreviação ou quebra de linha)."""
+    """
+    Devolve [(linha, pessoa)] para pares adjacentes (inclusive com grafia,
+    abreviação ou quebra de linha).
+    """
     if not pares:
         return []
     tokens = _tokens_com_linha(texto)
     rx_cache = {}
     achados = []
-    # Índice rápido por pares exatos + checagem com grafias e abreviações
+    # Vários pares podem começar pelo mesmo nome. Compare cada forma uma vez.
+    # A ordem dos pares continua decidindo o desempate entre grafias.
+    primeiros = tuple(dict.fromkeys(a for a, _ in pares))
+
+    repetidos = len(primeiros) < len(pares) or len(
+        {w for w, _ in tokens}
+    ) < len(tokens)
+
+    @functools.lru_cache(maxsize=2048)
+    def candidatos(palavra: str) -> frozenset[str]:
+        return frozenset(
+            a
+            for a in primeiros
+            if _casa_palavra(palavra, a, prenome=True, rx_cache=rx_cache)
+        )
+
     for idx in range(len(tokens) - 1):
-        w1, ln1 = tokens[idx]
+        w1, linha = tokens[idx]
         w2, _ = tokens[idx + 1]
         if (w1, w2) in pares:
-            achados.append((ln1, pares[(w1, w2)]))
+            achados.append((linha, pares[(w1, w2)]))
+            continue
+        aceitos = candidatos(w1) if repetidos else None
+        if aceitos is not None and not aceitos:
             continue
         for (a, b), pessoa in pares.items():
-            if _casa_palavra(w1, a, prenome=True, rx_cache=rx_cache) and _casa_palavra(w2, b, prenome=False, rx_cache=rx_cache):
-                achados.append((ln1, pessoa))
+            if aceitos is None:
+                if not _casa_palavra(w1, a, prenome=True, rx_cache=rx_cache):
+                    continue
+            elif a not in aceitos:
+                continue
+            if _casa_palavra(w2, b, rx_cache=rx_cache):
+                achados.append((linha, pessoa))
                 break
     return achados
 
 
 def nomes_da_familia(texto, pares):
-    """Quem da lista aparece com nome e sobrenome, ou com os dois últimos sobrenomes."""
+    """
+    Quem da lista aparece com nome e sobrenome, ou com os dois últimos
+    sobrenomes.
+    """
     return [pessoa for _, pessoa in ocorrencias_da_familia(texto, pares)]
 
 
 def alertas(texto, pares):
-    avisos = [f"parece {t}" for linha in texto.split("\n") for t in dados_pessoais(linha)]
-    avisos += [f"pode ser da sua família: {n}" for n in nomes_da_familia(texto, pares)]
+    avisos = [
+        f"parece {t}"
+        for linha in texto.split("\n")
+        for t in dados_pessoais(linha)
+    ]
+    avisos += [
+        f"pode ser da sua família: {n}" for n in nomes_da_familia(texto, pares)
+    ]
     return list(dict.fromkeys(avisos))
 
 
 def repositorio(raiz=RAIZ):
-    return {p.relative_to(raiz).as_posix(): p.read_text("utf-8") for d in ONDE for p in sorted((raiz / d).rglob("*.md"))}
+    return {
+        p.relative_to(raiz).as_posix(): p.read_text("utf-8")
+        for d in ONDE
+        for p in sorted((raiz / d).rglob("*.md"))
+    }
 
 
 def projeto_de_hoje(raiz=RAIZ, projeto=PROJETO):
-    """({arquivo: texto} do projeto como está hoje, recado). Só lê: não muda nenhum arquivo desta cópia."""
+    """
+    ({arquivo: texto} do projeto como está hoje, recado). Só lê: não muda
+    nenhum arquivo desta cópia.
+    """
     if not (raiz / ".git").exists():
-        return {}, "Esta cópia não tem git, então não sei se está em dia. Antes de mandar, baixe o projeto de novo e compare."
+        return (
+            {},
+            (
+                "Esta cópia não tem git, então não sei se está em dia. "
+                "Antes de mandar, baixe o projeto de novo e compare."
+            ),
+        )
 
     def git(*args):
-        r = subprocess.run(["git", "-C", str(raiz), *args], capture_output=True, timeout=40, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        r = subprocess.run(
+            ["git", "-C", str(raiz), *args],
+            capture_output=True,
+            check=False,
+            timeout=40,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        )
         if r.returncode:
             raise OSError(r.stderr.decode("utf-8", "replace"))
         return r.stdout
@@ -211,18 +336,50 @@ def projeto_de_hoje(raiz=RAIZ, projeto=PROJETO):
     try:
         git("fetch", "--quiet", "--no-tags", projeto, "main")
         atras = int(git("rev-list", "--count", "HEAD..FETCH_HEAD"))
-        with tarfile.open(fileobj=io.BytesIO(git("archive", "--format=tar", "FETCH_HEAD"))) as t:
-            hoje = {m.name: t.extractfile(m).read().decode("utf-8") for m in t if m.isfile() and m.name.endswith(".md") and m.name.startswith(tuple(f"{d}/" for d in ONDE))}
+        with tarfile.open(
+            fileobj=io.BytesIO(git("archive", "--format=tar", "FETCH_HEAD"))
+        ) as t:
+            hoje = {}
+            pastas = tuple(f"{d}/" for d in ONDE)
+            for m in t:
+                if not (
+                    m.isfile()
+                    and m.name.endswith(".md")
+                    and m.name.startswith(pastas)
+                ):
+                    continue
+                arquivo = t.extractfile(m)
+                if arquivo is None:
+                    raise OSError(f"Não consegui ler {m.name}")
+                with arquivo:
+                    hoje[m.name] = arquivo.read().decode("utf-8")
     except (OSError, ValueError, subprocess.SubprocessError, tarfile.TarError):
-        return {}, "Não consegui ver o projeto de hoje. Comparei só com esta cópia, que pode estar velha."
+        return (
+            {},
+            (
+                "Não consegui ver o projeto de hoje. Comparei só com "
+                "esta cópia, que pode estar velha."
+            ),
+        )
     if not atras:
         return hoje, ""
-    return hoje, f"Esta cópia está {atras} {'mudança' if atras == 1 else 'mudanças'} atrás do projeto. Comparei com o projeto de hoje. Atualize a cópia antes de mandar."
+    return (
+        hoje,
+        (
+            f"Esta cópia está {atras} "
+            f"{'mudança' if atras == 1 else 'mudanças'} atrás do "
+            "projeto. Comparei com o projeto de hoje. Atualize a cópia "
+            "antes de mandar."
+        ),
+    )
 
 
 def cmd_ver(args, pares):
     if not args.fichas.exists():
-        print(f"Ainda não há {args.fichas.name}. Copie de modelos/ para minha-familia/.")
+        print(
+            f"Ainda não há {args.fichas.name}. Copie de modelos/ "
+            "para minha-familia/."
+        )
         return 0
     todas = fichas(args.fichas.read_text("utf-8"))
     novas = [f for f in todas if situacao(f[1]) == "nova"]
@@ -247,7 +404,10 @@ def cmd_ver(args, pares):
             print(f"  falta: {', '.join(faltam(campos))}")
         if not avisos and not faltam(campos):
             print("  pronta")
-    print(f"\n{len(novas)} para mandar" + (f", {parar} para olhar antes" if parar else ""))
+    print(
+        f"\n{len(novas)} para mandar"
+        + (f", {parar} para olhar antes" if parar else "")
+    )
     return 1 if parar else 0
 
 
@@ -260,12 +420,18 @@ def cmd_texto(args, pares):
             for t in dados_pessoais(linha):
                 por_linha.setdefault(i, []).append(f"parece {t}")
         for i, nome in ocorrencias_da_familia(conteudo, pares):
-            por_linha.setdefault(i, []).append(f"pode ser da sua família: {nome}")
+            por_linha.setdefault(i, []).append(
+                f"pode ser da sua família: {nome}"
+            )
         for i in sorted(por_linha):
             for a in dict.fromkeys(por_linha[i]):
                 print(f"{caminho}:{i}: {a}")
                 ruim += 1
-    print(f"\n{ruim} para olhar" if ruim else "Nenhum nome da sua lista nem dado pessoal")
+    print(
+        f"\n{ruim} para olhar"
+        if ruim
+        else "Nenhum nome da sua lista nem dado pessoal"
+    )
     return 1 if ruim else 0
 
 
@@ -276,11 +442,17 @@ def cmd_mandada(args):
         print(f"Achei {len(alvo)} fichas com esse título")
         return 1
     partes = re.split(r"(?m)^(?=## )", texto)
-    for i, p in enumerate(partes):
+    for i, bloco in enumerate(partes):
+        p = bloco
         if p.startswith("## ") and p[3:].partition("\n")[0].strip() == alvo[0]:
             linha = f"- Situação: mandada, {args.link}"
             if re.search(r"(?m)^- Situação:.*$", p):
-                p = re.sub(r"(?m)^- Situação:.*$", lambda _: linha, p, count=1)
+                p = re.sub(
+                    r"(?m)^- Situação:.*$",
+                    lambda _, linha=linha: linha,
+                    p,
+                    count=1,
+                )
             else:
                 p = p.rstrip("\n") + f"\n{linha}\n\n"
             partes[i] = p
@@ -290,7 +462,10 @@ def cmd_mandada(args):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     p.add_argument("--fichas", type=Path, default=FICHAS)
     p.add_argument("--lista", type=Path, default=nomes.LISTA)
     p.add_argument("--raiz", type=Path, default=RAIZ, help=argparse.SUPPRESS)
@@ -307,12 +482,19 @@ def main():
         sys.exit(cmd_mandada(args))
     lista = nomes.ler(args.lista) if args.lista.exists() else []
     if not lista:
-        print("Aviso: sem minha-familia/nomes.csv, não consigo procurar os nomes da sua família. Monte a lista antes (roteiro nomes).")
+        print(
+            "Aviso: sem minha-familia/nomes.csv, não consigo "
+            "procurar os nomes da sua família. Monte a lista antes "
+            "(roteiro nomes)."
+        )
     pares = pares_da_lista(lista)
-    sys.exit(cmd_texto(args, pares) if args.cmd == "texto" else cmd_ver(args, pares))
+    sys.exit(
+        cmd_texto(args, pares) if args.cmd == "texto" else cmd_ver(args, pares)
+    )
 
 
 if __name__ == "__main__":
     from saida import acentos
+
     acentos()
     main()

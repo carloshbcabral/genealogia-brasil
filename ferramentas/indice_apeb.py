@@ -1,35 +1,51 @@
 #!/usr/bin/env python3
-"""Monta uma linha por processo a partir do índice SICRO de inventários do
-Arquivo Público do Estado da Bahia, e permite buscar nele.
+(
+    """Monta uma linha por processo a partir do índice SICRO de """
+    """inventários do\n"""
+    """Arquivo Público do Estado da Bahia, e permite buscar nele.\n"""
+    """\n"""
+    """O problema: ao tirar o texto do PDF, cada processo se espalha por """
+    """várias\n"""
+    """linhas (nome comprido e lugar quebram) e os acentos saem trocados."""
+    """ Uma busca\n"""
+    """simples por linha perde boa parte dos resultados.\n"""
+    """\n"""
+    """O que o script faz:\n"""
+    """  1. conserta os acentos trocados (texto Latin-1 lido como Mac """
+    """Roman);\n"""
+    """  2. tira cabeçalhos e rodapés de página;\n"""
+    """  3. junta as linhas até o próximo número de processo;\n"""
+    """  4. opcionalmente, filtra por expressões regulares, sem acento e """
+    """em maiúsculas.\n"""
+    """\n"""
+    """Entrada: o texto do PDF, tirado com pdf_texto.py. O índice está """
+    """no Internet\n"""
+    """Archive. Para outro arquivo público, troque os padrões INICIO, """
+    """RODAPE, TITULO e\n"""
+    """CABECALHO pelos do índice dele.\n"""
+    """O arquivo é dado de terceiros: rode com "python3 -I".\n"""
+    """\n"""
+    """Uso:\n"""
+    """  python3 -I indice_apeb.py ENTRADA.txt SAIDA.tsv\n"""
+    """  python3 -I indice_apeb.py ENTRADA.txt --busca 'SOBRENOME' """
+    """'LUGAR'\n"""
+    """  python3 -I indice_apeb.py ENTRADA.txt --busca 'NOME' --sem """
+    """'OUTRO LUGAR'\n"""
+    """\n"""
+    """Todos os termos de --busca precisam aparecer no mesmo processo. """
+    """Cada termo é\n"""
+    """uma expressão regular: 'S[OU]U[SZ]A' cobre quatro grafias de uma """
+    """vez.\n"""
+    """\n"""
+    """Colunas do índice original: número, núcleo, série, estante, caixa,"""
+    """ maço, data\n"""
+    """inicial, data final, interessado, parte, lugar, folhas, número do """
+    """documento,\n"""
+    """observação. Elas NÃO são separadas aqui: o texto do PDF não marca """
+    """onde acaba o\n"""
+    """interessado e começa a parte. Confira sempre no PDF.\n"""
+)
 
-O problema: ao tirar o texto do PDF, cada processo se espalha por várias
-linhas (nome comprido e lugar quebram) e os acentos saem trocados. Uma busca
-simples por linha perde boa parte dos resultados.
-
-O que o script faz:
-  1. conserta os acentos trocados (texto Latin-1 lido como Mac Roman);
-  2. tira cabeçalhos e rodapés de página;
-  3. junta as linhas até o próximo número de processo;
-  4. opcionalmente, filtra por expressões regulares, sem acento e em maiúsculas.
-
-Entrada: o texto do PDF, tirado com pdf_texto.py. O índice está no Internet
-Archive. Para outro arquivo público, troque os padrões INICIO, RODAPE, TITULO e
-CABECALHO pelos do índice dele.
-O arquivo é dado de terceiros: rode com "python3 -I".
-
-Uso:
-  python3 -I indice_apeb.py ENTRADA.txt SAIDA.tsv
-  python3 -I indice_apeb.py ENTRADA.txt --busca 'SOBRENOME' 'LUGAR'
-  python3 -I indice_apeb.py ENTRADA.txt --busca 'NOME' --sem 'OUTRO LUGAR'
-
-Todos os termos de --busca precisam aparecer no mesmo processo. Cada termo é
-uma expressão regular: 'S[OU]U[SZ]A' cobre quatro grafias de uma vez.
-
-Colunas do índice original: número, núcleo, série, estante, caixa, maço, data
-inicial, data final, interessado, parte, lugar, folhas, número do documento,
-observação. Elas NÃO são separadas aqui: o texto do PDF não marca onde acaba o
-interessado e começa a parte. Confira sempre no PDF.
-"""
 import argparse
 import re
 import sys
@@ -37,7 +53,8 @@ import unicodedata
 
 # Um processo começa com o número seguido do nome do tribunal.
 INICIO = re.compile(
-    r"(?=\b\d{1,6} \|? ?(?:U?TRIBUNAL (?:DA |DE |SUP)|CORTE DE APELA|NUCL\S+O TRIB))"
+    r"(?=\b\d{1,6} \|? ?(?:U?TRIBUNAL (?:DA |DE |SUP)|CORTE DE "
+    r"APELA|NUCL\S+O TRIB))"
 )
 RODAPE = re.compile(
     r"Arquivo P\S+blico do Estado(?:\s+da Bahia\s+P\S+gina \d+ de \d+)?"
@@ -74,9 +91,9 @@ def montar(texto):
     else:  # páginas separadas por \f, como sai de pdf_texto.py
         paginas = [(str(n), t) for n, t in enumerate(texto.split("\f"), 1)]
     processos = []
-    for pagina, corpo in paginas:
+    for pagina, texto_pagina in paginas:
         # Os padrões abaixo são aplicados antes do conserto dos acentos.
-        corpo = CABECALHO.sub("", TITULO.sub("", RODAPE.sub("", corpo)))
+        corpo = CABECALHO.sub("", TITULO.sub("", RODAPE.sub("", texto_pagina)))
         corpo = re.sub(r"\s*\n\s*", " | ", corpo)
         pedacos = INICIO.split(corpo)
         # Sobra no topo da página: é o fim do processo da página anterior.
@@ -103,8 +120,13 @@ def main():
     # Em algumas páginas o PDF entrega o texto coluna por coluna. Ali os nomes
     # de várias pessoas caem num processo só: linha muito longa é sinal disso.
     longas = sum(len(p) > 330 for _, p in processos)
-    print(f"{len(processos)} processos; {longas} linhas longas, a conferir no PDF",
-          file=sys.stderr)
+    print(
+        (
+            f"{len(processos)} processos; {longas} linhas longas, a "
+            "conferir no PDF"
+        ),
+        file=sys.stderr,
+    )
 
     if args.saida:
         with open(args.saida, "w", encoding="utf-8") as f:
@@ -121,5 +143,6 @@ def main():
 
 if __name__ == "__main__":
     from saida import acentos
+
     acentos()
     main()
