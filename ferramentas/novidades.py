@@ -16,6 +16,8 @@ Uso:
 Nenhum desses comandos publica arquivos ou cria um pedido de inclusão.
 """
 
+from __future__ import annotations
+
 import argparse
 import functools
 import io
@@ -24,6 +26,7 @@ import re
 import subprocess
 import sys
 import tarfile
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -55,9 +58,12 @@ CAMPOS = {
 }
 
 
-def fichas(texto):
+Pares = dict[tuple[str, str], str]
+
+
+def fichas(texto: str) -> list[tuple[str, dict[str, str], str]]:
     """[(título, {campo: valor}, texto da ficha)], sem os exemplos."""
-    saida = []
+    saida: list[tuple[str, dict[str, str], str]] = []
     for bloco in re.split(r"(?m)^## +", texto)[1:]:
         titulo, _, corpo = bloco.partition("\n")
         if titulo.lower().startswith("exemplo"):
@@ -73,7 +79,7 @@ def fichas(texto):
     return saida
 
 
-def situacao(campos):
+def situacao(campos: dict[str, str]) -> str:
     s = campos.get("situação", "").lower()
     return (
         "mandada"
@@ -84,7 +90,7 @@ def situacao(campos):
     )
 
 
-def faltam(campos):
+def faltam(campos: dict[str, str]) -> list[str]:
     tipo = (
         "método"
         if nomes.sem_acento(campos.get("tipo", ""))
@@ -92,10 +98,12 @@ def faltam(campos):
         .startswith("metodo")
         else ""
     )
-    return [c for c in CAMPOS[tipo] if not campos.get(c.split(",")[0].lower())]
+    return [
+        c for c in CAMPOS[tipo] if not campos.get(c.split(",")[0].lower(), "")
+    ]
 
 
-def enderecos(texto):
+def enderecos(texto: str) -> set[str]:
     """Endereços sem http, www, barra final e pontuação."""
     achados = re.findall(r"https?://[^\s)>\]\"'`|]+", texto)
     return {
@@ -103,12 +111,15 @@ def enderecos(texto):
     }
 
 
-def chave(texto):
+def chave(texto: str) -> str:
     """Só as palavras, sem acento, em minúscula."""
-    return " ".join(re.findall(r"[a-z0-9]+", nomes.sem_acento(texto).lower()))
+    normalizado = nomes.sem_acento(texto).lower()
+    return " ".join(m.group() for m in re.finditer(r"[a-z0-9]+", normalizado))
 
 
-def ja_existe(titulo, bloco, repositorio):
+def ja_existe(
+    titulo: str, bloco: str, repositorio: dict[str, str]
+) -> Iterator[str]:
     """Localiza arquivos que já contêm o mesmo endereço ou título."""
     meus = {e for e in enderecos(bloco) if "/" in e}
     nome = chave(titulo)
@@ -120,20 +131,20 @@ def ja_existe(titulo, bloco, repositorio):
             yield f"{arquivo} (mesmo título)"
 
 
-def pares_da_lista(lista):
+def pares_da_lista(lista: Iterable[dict[str, str]]) -> Pares:
     """{(nome, sobrenome): pessoa} para cada forma de cada nome da lista."""
     pares = {}
     for pessoa in lista:
         for forma in [pessoa["nome"], *nomes.partes(pessoa["outras_formas"])]:
             p = nomes.palavras(forma)
-            for par in [(p[0], x) for x in p[1:]] + [tuple(p[-2:])] * (
-                len(p) > 1
-            ):
-                pares.setdefault(par, pessoa["nome"])
+            if len(p) >= 2:
+                for palavra in p[1:]:
+                    pares.setdefault((p[0], palavra), pessoa["nome"])
+                pares.setdefault((p[-2], p[-1]), pessoa["nome"])
     return pares
 
 
-def _tokens_com_linha(texto):
+def _tokens_com_linha(texto: str) -> list[tuple[str, int]]:
     """Associa palavras normalizadas às linhas do texto.
 
     Reúne palavras hifenizadas sem perder abreviações como M.el.
@@ -187,7 +198,12 @@ def _tokens_com_linha(texto):
     return saida
 
 
-def _casa_palavra(palavra_texto, palavra_lista, prenome=False, rx_cache=None):
+def _casa_palavra(
+    palavra_texto: str,
+    palavra_lista: str,
+    prenome: bool = False,
+    rx_cache: dict[str, re.Pattern[str]] | None = None,
+) -> bool:
     if palavra_texto == palavra_lista:
         return True
     if prenome and palavra_lista in nomes.GRUPO:
@@ -214,7 +230,7 @@ def _casa_palavra(palavra_texto, palavra_lista, prenome=False, rx_cache=None):
     return False
 
 
-def ocorrencias_da_familia(texto, pares):
+def ocorrencias_da_familia(texto: str, pares: Pares) -> list[tuple[int, str]]:
     """Localiza pares de nomes consecutivos, inclusive entre linhas.
 
     Args:
@@ -268,12 +284,12 @@ def ocorrencias_da_familia(texto, pares):
     return achados
 
 
-def nomes_da_familia(texto, pares):
+def nomes_da_familia(texto: str, pares: Pares) -> list[str]:
     """Busca pessoas por nome e sobrenome ou por dois sobrenomes."""
     return [pessoa for _, pessoa in ocorrencias_da_familia(texto, pares)]
 
 
-def alertas(texto, pares):
+def alertas(texto: str, pares: Pares) -> list[str]:
     avisos = [
         f"parece {t}"
         for linha in texto.split("\n")
@@ -285,7 +301,7 @@ def alertas(texto, pares):
     return list(dict.fromkeys(avisos))
 
 
-def repositorio(raiz=RAIZ):
+def repositorio(raiz: Path = RAIZ) -> dict[str, str]:
     return {
         p.relative_to(raiz).as_posix(): p.read_text("utf-8")
         for d in ONDE
@@ -293,7 +309,9 @@ def repositorio(raiz=RAIZ):
     }
 
 
-def projeto_de_hoje(raiz=RAIZ, projeto=PROJETO):
+def projeto_de_hoje(
+    raiz: Path = RAIZ, projeto: str = PROJETO
+) -> tuple[dict[str, str], str]:
     """Consulta o repositório sem alterar a cópia local.
 
     Args:
@@ -312,7 +330,7 @@ def projeto_de_hoje(raiz=RAIZ, projeto=PROJETO):
             ),
         )
 
-    def git(*args):
+    def git(*args: str) -> bytes:
         r = subprocess.run(
             ["git", "-C", str(raiz), *args],
             capture_output=True,
@@ -365,7 +383,7 @@ def projeto_de_hoje(raiz=RAIZ, projeto=PROJETO):
     )
 
 
-def cmd_ver(args, pares):
+def cmd_ver(args: argparse.Namespace, pares: Pares) -> int:
     if not args.fichas.exists():
         print(
             f"Ainda não há {args.fichas.name}. Copie de modelos/ "
@@ -402,7 +420,7 @@ def cmd_ver(args, pares):
     return 1 if parar else 0
 
 
-def cmd_texto(args, pares):
+def cmd_texto(args: argparse.Namespace, pares: Pares) -> int:
     ruim = 0
     for caminho in args.arquivos:
         conteudo = Path(caminho).read_text("utf-8")
@@ -426,7 +444,7 @@ def cmd_texto(args, pares):
     return 1 if ruim else 0
 
 
-def cmd_mandada(args):
+def cmd_mandada(args: argparse.Namespace) -> int:
     texto = args.fichas.read_text("utf-8")
     alvo = [t for t, _, _ in fichas(texto) if chave(t) == chave(args.titulo)]
     if len(alvo) != 1:
@@ -452,7 +470,7 @@ def cmd_mandada(args):
     return 0
 
 
-def main():
+def main() -> None:
     p = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
